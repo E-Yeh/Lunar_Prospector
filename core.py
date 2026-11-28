@@ -11,9 +11,7 @@ import pandas as pd
 import requests
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import silhouette_score, adjusted_rand_score
-from sklearn.mixture import GaussianMixture
-from sklearn.decomposition import PCA
+from sklearn.metrics import silhouette_score
 
 # DEFAULT defines the initial search region in degrees, minimum TiO2 in wt%,
 # maximum shortlist size, and ranking priority. Callers copy it before editing.
@@ -98,26 +96,20 @@ def geographic_exposure(latitude, longitude, shielded_fraction=EXPOSURE_SHIELDED
     # Clip roundoff only; the mathematical model already lies between zero and one.
     return np.clip(np.cos(np.deg2rad(lat)) * longitude_factor / 2., 0., 1.)
 
+
 # MoonScout.ipynb cell 4
 # export: core.py
 
-# Both methods use the SAME standardized features and rows within each run.
-# The baseline excludes exposure and SMFe; experiments add either or both.
-# Optional PCA reduces the standardized inputs before fitting the same models.
-TERRAIN_FEATURES = ['tio2', 'omat']
-# Six components are fixed across all experiments; label IDs are arbitrary.
+# All three inputs contribute to terrain similarity after standardization.
+# Exposure is modeled from geography, not measured particle flux.
+TERRAIN_FEATURES = ['tio2', 'omat', 'solar_wind_exposure']
 TERRAIN_GROUPS = 6
-FEATURE_SETS = {
-    'TiO2 + OMAT': (False, False),
-    'TiO2 + OMAT + exposure': (True, False),
-    'TiO2 + OMAT + SMFe': (False, True),
-    'TiO2 + OMAT + exposure + SMFe': (True, True),
-}
+TERRAIN_FEATURE_LABEL = 'TiO2 + OMAT + exposure'
 
 
 def sampled_silhouette(x, labels, indices):
     """Measure hard-label separation on shared rows, or None if undefined."""
-    # A fixed set of indices makes the two scores comparable. A model may assign
+    # A repeatable subset bounds evaluation cost. The fit may assign
     # only one group in this subset, or one group per row; silhouette then has no
     # mathematical definition. Report unavailable rather than inventing a zero.
     sampled_labels = np.asarray(labels)[indices]
@@ -126,122 +118,50 @@ def sampled_silhouette(x, labels, indices):
     return float(silhouette_score(x[indices], sampled_labels))
 
 
-def fit_terrain(df, k=TERRAIN_GROUPS, include_exposure=False, include_smfe=False, use_pca=False):
-    """Fit K-means plus a GMM candidate; retain the existing two-value API.
-
-    The returned frame keeps K-means as its active `cluster` column. Both sets
-    of labels and all GMM membership probabilities are retained for comparison.
-    JSON-serializable diagnostics/configuration live in attrs['terrain_comparison'].
-    """
+def fit_terrain(df, k=TERRAIN_GROUPS):
+    """Fit K-means to three standardized inputs; return rows and silhouette."""
     df = df.copy().reset_index(drop=True)
-    # Recompute the geographic index from coordinates rather than trusting a
-    # previously exported column. With exposure enabled, StandardScaler gives
-    # it unit variance like each other feature: this is a modeling choice,
-    # not a claim that geographic exposure is an equally reliable measurement.
-    if not all(isinstance(flag, bool) for flag in [include_exposure, include_smfe, use_pca]):
-        raise ValueError('Feature and PCA switches must be True or False.')
+    # Recompute exposure so imported values cannot replace the documented model.
+    # Coordinates influence clustering through exposure, not as extra inputs.
     df['solar_wind_exposure'] = geographic_exposure(df.latitude, df.longitude)
-    # SMFe is a spectrally derived abundance proxy, not measured He-3.
-    # Standardizing OMAT and SMFe separately can overweight shared maturity
-    # information; the UI exposes correlations and PCA coefficients to inspect it.
-    feature_names = TERRAIN_FEATURES + (['solar_wind_exposure'] if include_exposure else []) + (['smfe'] if include_smfe else [])
-    df['terrain_features'] = 'TiO2 + OMAT' + (' + exposure' if include_exposure else '') + (' + SMFe' if include_smfe else '')
-    df['clustering_space'] = 'PCA (2 components)' if use_pca else 'Standardized features'
+    feature_names = list(TERRAIN_FEATURES)
+    df['terrain_features'] = TERRAIN_FEATURE_LABEL
+    df['clustering_space'] = 'Standardized features'
     if isinstance(k, bool) or not isinstance(k, (int, np.integer)) or k < 2:
-        raise ValueError('Terrain comparison requires an integer group count of at least 2.')
+        raise ValueError('Clustering requires an integer group count of at least 2.')
     features = df[feature_names].to_numpy(dtype=float)
     if not np.isfinite(features).all():
         raise ValueError('Terrain features must contain only finite values.')
     if len(df) <= k or len(df[feature_names].drop_duplicates()) < k:
         raise ValueError(f'Need more than {k} rows and at least {k} distinct feature vectors.')
 
-    # Fit the scaler once, then pass exactly the same matrix to both methods.
-    # This prevents unit differences (wt% versus OMAT) from dominating distances.
+    # Center and scale all three inputs so physical units do not determine
+    # Euclidean distances. Equal scaling is a modeling choice, not a statement
+    # that the measured proxies and modeled exposure are equally reliable.
     scaler = StandardScaler().fit(features)
-    standardized = scaler.transform(features)
-    # Fit a deterministic, unwhitened PCA on the SAME standardized inputs.
-    # Keep the full decomposition for variance/loadings diagnostics, and export
-    # PC1/PC2 scores even when clustering uses the original standardized space.
-    # PCA is preprocessing, not a clustering algorithm: K-means/GMM still assign
-    # the six groups. With two inputs, retaining two PCs only rotates the space;
-    # with three/four inputs it discards variance, possibly including useful signal.
-    pca = PCA(svd_solver='full', whiten=False).fit(standardized)
-    scores = pca.transform(standardized)
-    df['pca_1'], df['pca_2'] = scores[:,0], scores[:,1]
-    x = scores[:,:2] if use_pca else standardized
+    x = scaler.transform(features)
     km = KMeans(n_clusters=k, random_state=530, n_init=10).fit(x)
     df['kmeans_cluster'] = km.labels_.astype(str)
     df['cluster'] = df['kmeans_cluster']
     df['terrain_model'] = 'K-means'
     df['site_id'] = [f'L{i:05d}' for i in range(len(df))]
-    # Ranking is deliberately independent of grouping. Switching methods must
-    # not change candidate IDs/order, proxy scores, or geographic exposure.
+    # Grouping describes similarity. Ranking remains the independent 65/35
+    # heuristic; exposure affects terrain labels but does not enter this score.
     df['score'] = 100*(.65*df.tio2.rank(pct=True)+.35*(-df.omat).rank(pct=True))
 
-    # Reuse a deterministic subset for both silhouette evaluations. The report
-    # records the sample size and seed so evaluation can be reproduced.
+    # A fixed subset makes evaluation reproducible and limits its memory cost.
+    # Silhouette describes distance separation, not geological accuracy.
     indices = np.random.RandomState(530).permutation(len(df))[:min(1500,len(df))]
     km_sil = sampled_silhouette(x, km.labels_, indices)
-    report = dict(features=feature_names, include_exposure=include_exposure,
-                  include_smfe=include_smfe, use_pca=use_pca,
-                  clustering_dimensions=int(x.shape[1]),
-                  pca={'components':pca.components_.tolist(),
-                       'mean':pca.mean_.tolist(),
-                       'explained_variance_ratio':pca.explained_variance_ratio_.tolist(),
-                       'retained_variance_2pc':float(pca.explained_variance_ratio_[:2].sum()),
-                       'whiten':False, 'svd_solver':'full'},
-                  feature_correlation=df[feature_names].corr().to_numpy().tolist(),
-                  exposure_model=dict(EXPOSURE_MODEL) if include_exposure else None,
-                  groups=int(k), seed=530,
-                  n_init=10, samples=len(df), silhouette_samples=len(indices),
-                  scaler_mean=scaler.mean_.tolist(), scaler_scale=scaler.scale_.tolist(),
-                  kmeans_silhouette=km_sil, gmm_silhouette=None,
-                  adjusted_rand=None, gmm_available=False, gmm_status='Not fitted',
-                  covariance_type='full', reg_covar=1e-6, max_iter=300,
-                  gmm_bic=None, gmm_aic=None, gmm_iterations=None,
-                  mean_max_membership=None)
-    # Full covariance lets each component have its own tilted ellipse in feature
-    # space. Small diagonal regularization protects nearly singular covariances.
-    # Ten starts reduce dependence on initialization; the seed fixes repeatability.
-    try:
-        gmm = GaussianMixture(n_components=k, covariance_type='full', n_init=10,
-                              random_state=530, reg_covar=1e-6, max_iter=300).fit(x)
-        if not gmm.converged_:
-            raise ValueError('GMM did not converge within 300 iterations.')
-        probabilities = gmm.predict_proba(x)
-        labels = probabilities.argmax(axis=1)
-        df['gmm_cluster'] = labels.astype(str)
-        # Membership is conditional on the fitted Gaussian model. It is NOT a
-        # calibrated probability of a geological class, useful deposit, or He-3.
-        df['gmm_max_membership'] = probabilities.max(axis=1)
-        for component in range(k):
-            df[f'gmm_p_{component}'] = probabilities[:,component]
-        report.update(gmm_available=True, gmm_status='Converged',
-                      gmm_iterations=int(gmm.n_iter_),
-                      gmm_silhouette=sampled_silhouette(x,labels,indices),
-                      adjusted_rand=float(adjusted_rand_score(km.labels_,labels)),
-                      mean_max_membership=float(probabilities.max(axis=1).mean()),
-                      gmm_bic=float(gmm.bic(x)), gmm_aic=float(gmm.aic(x)))
-    except (ValueError, np.linalg.LinAlgError) as error:
-        # GMM is experimental: a failed fit must not disable the working K-means
-        # workflow or pretend that K-means labels are GMM output.
-        report['gmm_status'] = f'Unavailable: {error}'
-    df.attrs['terrain_comparison'] = report
+    df.attrs['terrain_diagnostics'] = dict(
+        features=feature_names, clustering_dimensions=int(x.shape[1]),
+        exposure_model=dict(EXPOSURE_MODEL), groups=int(k), seed=530, n_init=10,
+        samples=len(df), silhouette_samples=len(indices),
+        scaler_mean=scaler.mean_.tolist(), scaler_scale=scaler.scale_.tolist(),
+        kmeans_silhouette=km_sil)
     return df, km_sil
 
 
-def select_terrain(df, method='K-means'):
-    """Return a view copy with the chosen label column; never refit or rerank."""
-    # A single alias keeps map colors, popups, explanations, and CSV exports in
-    # agreement, while preserving both original label columns for comparison.
-    if method not in ['K-means','GMM']:
-        raise ValueError('Choose K-means or GMM.')
-    if method == 'GMM' and not df.attrs['terrain_comparison']['gmm_available']:
-        raise ValueError('GMM is unavailable; inspect the comparison report.')
-    selected = df.copy()
-    selected['cluster'] = selected['kmeans_cluster' if method=='K-means' else 'gmm_cluster']
-    selected['terrain_model'] = method
-    return selected
 
 # MoonScout.ipynb cell 5
 # export: core.py

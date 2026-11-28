@@ -84,43 +84,43 @@ class AutomaticSourceTests(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
 
     
-    # Check real sample counts, TiO2 bounds, all ten download receipts, and
+    # Check real sample counts, TiO2 bounds, all nine download receipts, and
     # equality of the sample table returned by a second cached load.
     def test_sources_and_cache(self):
         data,provenance=load_sources()
         self.assertGreater(len(data),100)
         self.assertTrue(data.tio2.between(0,15).all())
-        self.assertTrue(np.isfinite(data.smfe).all())
-        self.assertTrue(data.smfe.ge(0).all())
-        self.assertEqual(len([p for p in provenance if 'sha256' in p]),10)
+        self.assertEqual(set(data.columns),{'longitude','latitude','tio2','omat'})
+        self.assertTrue(data.omat.between(0,1).all())
+        self.assertEqual(len([p for p in provenance if 'sha256' in p]),9)
         again,_=load_sources()
         self.assertTrue(data.equals(again))
     
-    def test_upgrade_adds_only_smfe_and_preserves_rows(self):
-        # Recreate a version-1 table from real cached observations in an isolated
-        # data directory. Only the new SMFe product may be requested; this guards
-        # against a 1.2 GB redownload and checks that the upgrade preserves rows.
+    def test_old_cache_rebuilds_from_rasters(self):
+        # Older sampled tables may omit valid rows. Recover them from the real
+        # cached rasters, not the old table, without redownloading source files.
         import tempfile
         from pathlib import Path
         import rasters
         data,provenance=load_sources()
-        source_path=rasters.CACHE/'smfe-4ppd.tif'
-        smfe_meta=next(item for item in provenance if item.get('source_url')==rasters.SMFE_URL)
-        legacy={'version':1,'rows':data.drop(columns='smfe').to_dict('records'),
-                'attrs':data.attrs,'provenance':[item for item in provenance if item.get('source_url')!=rasters.SMFE_URL]}
+        source_cache=rasters.CACHE
+        def cached_source(url,name):
+            # Read existing scientific files while an isolated directory receives
+            # only the rebuilt sample table. No scientific measurements are mocked.
+            path=source_cache/name
+            return path,json.loads(path.with_suffix(path.suffix+'.json').read_text())
+        legacy={'version':2,'rows':data.iloc[:10].to_dict('records'),'attrs':data.attrs,'provenance':provenance}
         with tempfile.TemporaryDirectory() as directory:
             cache=Path(directory)
             (cache/'samples.json').write_text(json.dumps(legacy))
-            with patch('rasters.CACHE',cache), patch('rasters.download',return_value=(source_path,smfe_meta)) as fetch:
-                upgraded,receipts=rasters.load_sources()
-                fetch.assert_called_once_with(rasters.SMFE_URL,'smfe-4ppd.tif')
-                self.assertTrue(upgraded.equals(data))
-                self.assertEqual(len([r for r in receipts if 'sha256' in r]),10)
-                self.assertTrue(receipts[-1]['reused_v1_samples'])
-                # Subsequent loads must use the completed version-2 cache.
+            with patch('rasters.CACHE',cache), patch('rasters.download',side_effect=cached_source) as fetch:
+                rebuilt,receipts=rasters.load_sources()
+                self.assertTrue(rebuilt.equals(data))
+                self.assertEqual(fetch.call_count,9)
+                self.assertEqual(set(call.args[0] for call in fetch.call_args_list),{rasters.BASE+name for name in rasters.TILES}|{rasters.OMAT_URL})
                 again,_=rasters.load_sources()
-                self.assertTrue(again.equals(upgraded))
-                self.assertEqual(fetch.call_count,1)
+                self.assertTrue(again.equals(rebuilt))
+                self.assertEqual(fetch.call_count,9)
 
     # Run the generated Streamlit app, confirm automatic loading and absence
     # of upload controls, then exercise a query and Methods-page navigation.
@@ -161,38 +161,19 @@ class AutomaticSourceTests(unittest.TestCase):
         self.assertEqual(at.session_state['plan'], previous)
         self.assertEqual(at.session_state['history'], history)
         self.assertTrue(any('previous results retained' in e.value for e in at.error))
-        # Select GMM in Explore and verify labels and comparison displays render.
-        [s for s in at.selectbox if s.label=='Terrain model'][0].set_value('GMM').run()
+        # Verify the categorical map and Methods page use the same three-input
+        # fit, with each loaded sample accounted for in the group profiles.
+        from core import TERRAIN_FEATURES, TERRAIN_GROUPS
+        self.assertEqual(data.attrs['terrain_diagnostics']['features'],TERRAIN_FEATURES)
+        self.assertEqual(data.cluster.nunique(),TERRAIN_GROUPS)
+        self.assertTrue((at.dataframe[0].value['terrain_model']=='K-means').all())
+        [s for s in at.selectbox if s.label=='Surface layer'][0].set_value('Terrain groups').run()
         self.assertFalse(at.exception)
-        self.assertTrue((at.dataframe[0].value['terrain_model']=='GMM').all())
-        # Feature switching must preserve the query/shortlist while applying
-        # the already fitted 3D groups to map and table, including provenance.
-        before_ids=at.dataframe[0].value['site_id'].tolist()
-        [s for s in at.selectbox if s.label=='Clustering features'][0].set_value('TiO2 + OMAT + exposure').run()
-        self.assertFalse(at.exception)
-        self.assertEqual(before_ids,at.dataframe[0].value['site_id'].tolist())
-        self.assertTrue((at.dataframe[0].value['terrain_features']=='TiO2 + OMAT + exposure').all())
-        self.assertEqual(at.session_state['data'].attrs['terrain_comparison']['features'],['tio2','omat','solar_wind_exposure'])
-        # Exercise new controls on real data before checking paired diagnostics.
-        [s for s in at.selectbox if s.label=='Clustering features'][0].set_value('TiO2 + OMAT + exposure + SMFe').run()
-        [s for s in at.selectbox if s.label=='Clustering space'][0].set_value('PCA (2 components)').run()
-        [s for s in at.selectbox if s.label=='Surface layer'][0].set_value('SMFe abundance').run()
-        self.assertFalse(at.exception)
-        self.assertEqual(before_ids,at.dataframe[0].value['site_id'].tolist())
-        self.assertTrue(at.session_state['data'].attrs['terrain_comparison']['use_pca'])
-        self.assertEqual(at.session_state['data'].attrs['terrain_comparison']['groups'],6)
         at.sidebar.radio[0].set_value('Methods & project').run()
-        self.assertTrue(any('PCA: variance' in m.value for m in at.markdown))
-        [s for s in at.selectbox if s.label=='Comparison experiment'][0].set_value('TiO2 + OMAT + exposure + SMFe | PCA (2 components)').run()
         self.assertFalse(at.exception)
-        self.assertTrue(any(m.label=='Adjusted Rand agreement' for m in at.metric))
-        self.assertTrue(any('What changes when exposure' in m.value for m in at.markdown))
-        # Returning to baseline must restore cached 2D labels, not leave
-        # exposure-trained labels behind under a baseline selector title.
-        [s for s in at.selectbox if s.label=='Clustering features'][0].set_value('TiO2 + OMAT').run()
-        self.assertEqual(at.session_state['data'].attrs['terrain_comparison']['features'],['tio2','omat'])
-        self.assertFalse(at.exception)
-    
+        self.assertTrue(any(m.label=='K-means silhouette' for m in at.metric))
+        self.assertEqual(int(at.dataframe[0].value.samples.sum()),len(data))
+
     # Simulate a source-loader connection error, then verify an error and retry
     # control appear with no loaded samples or substitute result table.
     def test_source_failure_has_no_fallback(self):
@@ -254,111 +235,60 @@ class GeographicExposureTests(unittest.TestCase):
             self.assertEqual(plan_query('highest solar wind exposure',DEFAULT,api_key='test-only-key'),expected)
 
 
-class TerrainComparisonTests(unittest.TestCase):
+class TerrainClusteringTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Reuse publisher samples, never invented measurements, for integration
-        # and regression checks of both fits. A warm cache needs no network access.
+        # Reuse real publisher samples for model and ranking regression checks.
         from rasters import load_sources
         from core import fit_terrain
         cls.raw,_=load_sources()
         cls.fitted,cls.silhouette=fit_terrain(cls.raw)
-        cls.augmented,_=fit_terrain(cls.raw,include_exposure=True)
-        cls.smfe,_=fit_terrain(cls.raw,include_smfe=True)
-        cls.pca,_=fit_terrain(cls.raw,include_smfe=True,include_exposure=True,use_pca=True)
 
-    def test_memberships_and_identical_inputs(self):
+    def test_three_feature_fit_and_ranking(self):
+        # Reconstruct the intended matrix to catch code that reports exposure
+        # but silently fits two inputs. Compare against an independent fit.
         from sklearn.cluster import KMeans
         from sklearn.preprocessing import StandardScaler
+        from core import TERRAIN_FEATURES, TERRAIN_GROUPS
         data=self.fitted
-        self.assertTrue(data.attrs['terrain_comparison']['gmm_available'])
-        probabilities=data[[f'gmm_p_{i}' for i in range(6)]].to_numpy()
-        np.testing.assert_allclose(probabilities.sum(axis=1),1.)
-        self.assertTrue(np.all((probabilities>=0)&(probabilities<=1)))
-        np.testing.assert_array_equal(probabilities.argmax(axis=1).astype(str),data.gmm_cluster)
-        # The original K-means solution and balanced formula must remain intact.
-        expected=KMeans(n_clusters=6,random_state=530,n_init=10).fit_predict(StandardScaler().fit_transform(self.raw[['tio2','omat']]))
-        np.testing.assert_array_equal(expected.astype(str),data.kmeans_cluster)
-        np.testing.assert_allclose(data.score,100*(.65*data.tio2.rank(pct=True)+.35*(-data.omat).rank(pct=True)))
+        features=self.raw[['tio2','omat']].copy()
+        features['solar_wind_exposure']=geographic_exposure(self.raw.latitude,self.raw.longitude)
+        scaler=StandardScaler().fit(features)
+        expected=KMeans(n_clusters=TERRAIN_GROUPS,random_state=530,n_init=10).fit_predict(scaler.transform(features))
+        np.testing.assert_array_equal(data.cluster,expected.astype(str))
+        np.testing.assert_array_equal(data.cluster,data.kmeans_cluster)
+        self.assertEqual(data.cluster.nunique(),TERRAIN_GROUPS)
+        report=data.attrs['terrain_diagnostics']
+        self.assertEqual(report['features'],TERRAIN_FEATURES)
+        self.assertEqual(report['clustering_dimensions'],3)
+        np.testing.assert_allclose(report['scaler_mean'],scaler.mean_)
+        np.testing.assert_allclose(report['scaler_scale'],scaler.scale_)
+        np.testing.assert_allclose(data.score,100*(.65*self.raw.tio2.rank(pct=True)+.35*(-self.raw.omat).rank(pct=True)))
+        self.assertEqual(data.attrs['grid_longitudes'],self.raw.attrs['grid_longitudes'])
+        self.assertNotIn('cluster',self.raw)
+        self.assertTrue(-1 <= self.silhouette <= 1)
 
-    def test_exposure_feature_experiment(self):
-        from core import rank_sites, geographic_exposure
-        # This is a paired experiment: observations and score values remain
-        # identical; only the clustering input gains a third dimension.
-        before,after=self.fitted,self.augmented
-        self.assertEqual(before.site_id.tolist(),after.site_id.tolist())
-        np.testing.assert_allclose(before.score,after.score)
-        np.testing.assert_allclose(after.solar_wind_exposure,geographic_exposure(after.latitude,after.longitude))
-        report=after.attrs['terrain_comparison']
-        self.assertEqual(report['features'],['tio2','omat','solar_wind_exposure'])
-        self.assertEqual(len(report['scaler_scale']),3)
-        self.assertEqual(report['exposure_model']['shielded_fraction'],.2)
-        self.assertTrue(report['gmm_available'])
-        np.testing.assert_allclose(after[[f'gmm_p_{i}' for i in range(6)]].sum(axis=1),1.)
-        for priority in ['balanced','tio2','maturity','exposure']:
-            plan=dict(DEFAULT,priority=priority)
-            self.assertEqual(rank_sites(before,plan).site_id.tolist(),rank_sites(after,plan).site_id.tolist())
-        self.assertNotIn('solar_wind_exposure',self.raw.columns)
-
-    def test_smfe_pca_and_six_groups(self):
-        # Real raster observations verify the entire preprocessing contract:
-        # shared rows, six components, unchanged ranks, and reconstructable PCA.
-        from core import rank_sites
-        for data in [self.fitted,self.augmented,self.smfe,self.pca]:
-            report=data.attrs['terrain_comparison']
-            self.assertEqual(report['groups'],6)
-            self.assertEqual(data.kmeans_cluster.nunique(),6)
-            self.assertTrue(report['gmm_available'])
-            self.assertEqual(data.gmm_cluster.nunique(),6)
-            np.testing.assert_array_equal(data.site_id,self.fitted.site_id)
-            np.testing.assert_allclose(data.score,self.fitted.score)
-            self.assertEqual(rank_sites(data,DEFAULT).site_id.tolist(),
-                             rank_sites(self.fitted,DEFAULT).site_id.tolist())
-        report=self.pca.attrs['terrain_comparison']
-        self.assertEqual(report['features'],['tio2','omat','solar_wind_exposure','smfe'])
-        self.assertEqual(report['clustering_dimensions'],2)
-        # Independently refit K-means on exported PC scores to catch accidentally
-        # clustering on original features while merely reporting a PCA setting.
-        from sklearn.cluster import KMeans
-        expected=KMeans(n_clusters=6,random_state=530,n_init=10).fit_predict(self.pca[['pca_1','pca_2']])
-        np.testing.assert_array_equal(expected.astype(str),self.pca.kmeans_cluster)
-        np.testing.assert_allclose(self.pca[[f'gmm_p_{i}' for i in range(6)]].sum(axis=1),1.)
-        self.assertTrue(report['use_pca'])
-        standardized=(self.pca[report['features']].to_numpy()-report['scaler_mean'])/report['scaler_scale']
-        components=np.asarray(report['pca']['components'])
-        centered=standardized-report['pca']['mean']
-        scores=centered@components.T
-        np.testing.assert_allclose(scores[:,:2],self.pca[['pca_1','pca_2']],atol=1e-10)
-        np.testing.assert_allclose(scores@components,centered,atol=1e-10)
-        self.assertAlmostEqual(sum(report['pca']['explained_variance_ratio']),1.)
-        self.assertAlmostEqual(self.fitted.attrs['terrain_comparison']['pca']['retained_variance_2pc'],1.)
-        self.assertIn('smfe',self.smfe.attrs['terrain_comparison']['features'])
-
-    def test_switching_does_not_rerank_or_mutate(self):
-        from core import select_terrain,rank_sites
-        km=select_terrain(self.fitted,'K-means')
-        gm=select_terrain(self.fitted,'GMM')
-        np.testing.assert_array_equal(gm.cluster,gm.gmm_cluster)
-        np.testing.assert_array_equal(self.fitted.cluster,self.fitted.kmeans_cluster)
-        for priority in ['balanced','tio2','maturity','exposure']:
-            plan=dict(DEFAULT,priority=priority)
-            self.assertEqual(rank_sites(km,plan).site_id.tolist(),rank_sites(gm,plan).site_id.tolist())
-
-    def test_gmm_failure_preserves_kmeans(self):
-        from core import fit_terrain,select_terrain
-        # A failed optional fit must not fabricate memberships or disable retrieval.
-        with patch('core.GaussianMixture.fit',side_effect=ValueError('test failure')):
-            data,_=fit_terrain(self.raw)
-        self.assertFalse(data.attrs['terrain_comparison']['gmm_available'])
-        self.assertNotIn('gmm_cluster',data)
-        select_terrain(data,'K-means')
-        with self.assertRaises(ValueError):
-            select_terrain(data,'GMM')
+    def test_group_count_and_invalid_inputs(self):
+        # Counts are configurable in core; validation must reject nonfinite
+        # inputs or too few rows before a misleading grouping can be returned.
+        from core import fit_terrain
+        data,_=fit_terrain(self.raw,k=3)
+        self.assertEqual(data.cluster.nunique(),3)
+        self.assertEqual(data.attrs['terrain_diagnostics']['groups'],3)
+        np.testing.assert_allclose(data.score,self.fitted.score)
+        for k in [True,1,2.5]:
+            with self.subTest(k=k), self.assertRaises(ValueError):
+                fit_terrain(self.raw,k=k)
+        invalid=self.raw.copy()
+        invalid.loc[0,'omat']=np.nan
+        with self.assertRaises(ValueError): fit_terrain(invalid)
+        with self.assertRaises(ValueError): fit_terrain(self.raw.iloc[:2])
 
     def test_undefined_silhouette(self):
+        # This label-only numerical fixture checks the undefined metric case.
         from core import sampled_silhouette
-        # Label-only numerical fixture: a collapsed partition has no silhouette.
-        self.assertIsNone(sampled_silhouette(np.zeros((3,2)),[0,0,0],np.arange(3)))
+        self.assertIsNone(sampled_silhouette(np.zeros((3,3)),[0,0,0],np.arange(3)))
+
 
 # MoonScout.ipynb cell 19
 # export: test_app.py
