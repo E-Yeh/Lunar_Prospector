@@ -211,7 +211,16 @@ if page == 'Explore':
                 icon=folium.DivIcon(html=f'<div style="background:#76e0c5;color:#101722;border:2px solid white;border-radius:50%;width:25px;height:25px;text-align:center;font-weight:bold">{rank}</div>')).add_to(m)
         p=st.session_state.plan
         m.fit_bounds([[p['south'],p['west']],[p['north'],p['east']]])
-        m.to_streamlit(height=410)
+        m.fit_bounds([[p['south'],p['west']],[p['north'],p['east']]])
+
+        # Leafmap's Streamlit helper uses a deprecated HTML component. Render
+        # the same app-generated map HTML through Streamlit's current iframe API.
+        # Keep the helper's layer control and the existing 410-pixel map height.
+        # This HTML contains our map configuration and numeric source values;
+        # never insert user questions or model-generated HTML into this iframe.
+        m.add_layer_control()
+        st.iframe(m.to_html(), height=410)
+        
         st.caption('Lunar longitude/latitude · sampled raster preview, not full-resolution imagery. Continuous layers: dark = low, gold = high. Terrain groups: mint 0 · gold 1 · violet 2 · pink 3 · blue 4 · yellow 5.')
         if field == 'solar_wind_exposure':
             st.caption('Modeled relative exposure: fixed 0–1 color scale; 1 = equatorial farside reference. Shielded orbit fraction f=0.20. No measured particle flux, terrain correction, or He-3 estimate.')
@@ -256,11 +265,13 @@ else:
         panels=st.columns(2)
         for panel,field,title in zip(panels,['omat','solar_wind_exposure'],['Optical maturity (OMAT)','Modeled exposure (0–1)']):
             with panel:
+                # Use the current width API: 'stretch' fills this column, keeping
+                # both plots responsive without deprecated use_container_width.
                 st.altair_chart(alt.Chart(chart_data).mark_circle(size=25,opacity=.55).encode(
                     x=alt.X('tio2:Q',title='TiO₂ (wt%)'),
                     y=alt.Y(field+':Q',title=title),
                     color=alt.Color('cluster:N',title='Terrain group',scale=alt.Scale(domain=[str(i) for i in range(report['groups'])],range=colors)),
-                    tooltip=['site_id','tio2','omat','solar_wind_exposure','cluster']).properties(height=280),use_container_width=True)
+                    tooltip=['site_id','tio2','omat','solar_wind_exposure','cluster']).properties(height=280),width='stretch')
         st.download_button('Download terrain assignments (CSV)',data.to_csv(index=False),'terrain-assignments.csv','text/csv')
         st.download_button('Download terrain settings (JSON)',json.dumps({'terrain_diagnostics':report,'source_provenance':st.session_state.provenance},indent=2,default=str),'terrain-settings.json','application/json')
     st.markdown('### Ranking and limitations')
