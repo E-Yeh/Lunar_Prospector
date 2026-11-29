@@ -191,6 +191,50 @@ def validate_plan(plan):
 # MoonScout.ipynb cell 6
 # export: core.py
 
+# Use a dedicated server logger. Only the small, sanitized diagnostic record
+# below is emitted; never pass a Response, exception, request, or headers to it.
+import logging
+import re
+
+
+def log_openai_failure(response, api_key):
+    """Log status and safe identifiers without exposing credentials or raw bodies."""
+    def safe_identifier(value):
+        """Keep bounded identifier tokens; discard credential-like or unsafe text."""
+        # Provider fields are untrusted. Reject an entire field if it contains
+        # the key we sent, any sk- credential marker, whitespace, or punctuation
+        # outside this narrow identifier alphabet. Do not log partial key values.
+        if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', value):
+            return None
+        if (api_key and api_key.casefold() in value.casefold()) or 'sk-' in value.casefold():
+            return None
+        return value
+
+    # Some gateways return HTML or malformed JSON. Diagnostic parsing must not
+    # replace the original HTTP error, and parsing exceptions must never be logged.
+    try:
+        payload = response.json()
+    except (ValueError, TypeError, AttributeError):
+        payload = {}
+    error = payload.get('error', {}) if isinstance(payload, dict) else {}
+    if not isinstance(error, dict):
+        error = {}
+    headers = getattr(response, 'headers', {})
+    request_id = headers.get('x-request-id') if hasattr(headers, 'get') else None
+    status = getattr(response, 'status_code', None)
+    diagnostic = {
+        'http_status': status if type(status) is int and 100 <= status <= 599 else None,
+        'error_code': safe_identifier(error.get('code')),
+        'error_type': safe_identifier(error.get('type')),
+        'request_id': safe_identifier(request_id),
+    }
+    # Never include error.message: authentication messages can repeat a key.
+    # Likewise omit Authorization, other headers, URL parameters, question text,
+    # model output, and traceback details. Null fields mean absent or suppressed.
+    logging.getLogger('moonscout.openai').warning(
+        'OpenAI request failed: %s', json.dumps(diagnostic, sort_keys=True))
+
+
 # plan_query sends a question and current constraints to OpenAI and returns a
 # validated plan. It never sends raster files, executes model code, or uses an
 # offline parser. Failed requests leave state management to the calling UI.
@@ -232,6 +276,10 @@ def plan_query(query, current, api_key=None, model=OPENAI_MODEL):
         )
     except requests.RequestException:
         raise ValueError('OpenAI could not be reached. Please retry shortly.') from None
+    # Log safe server-side diagnostics before preserving the existing UI errors.
+    # This distinguishes 401 from 403 without changing benchmark error handling.
+    if response.status_code != 200:
+        log_openai_failure(response, key)
     # Do not echo raw provider errors, request headers, or keys into the public UI.
     if response.status_code in (401, 403):
         raise ValueError('OpenAI authentication failed. Check the server API key and project access.')
