@@ -89,7 +89,10 @@ if page == 'Explore':
     with st.expander('Region & ranking controls',expanded=False):
         with st.form('controls'):
             cols=st.columns(4)
-            values={key:cols[i].number_input(key.title(),value=float(plan[key])) for i,key in enumerate(['west','east','south','north'])}
+            # Match the input limits to the geographic limits enforced by validate_plan.
+            values={key:cols[i].number_input(key.title(),min_value=-180. if key in ['west','east'] else -50.,
+                    max_value=180. if key in ['west','east'] else 50.,value=float(plan[key]))
+                    for i,key in enumerate(['west','east','south','north'])}
             cols=st.columns(3)
             values['minimum_tio2']=cols[0].number_input('Minimum TiO₂ (wt%)',0.,15.,float(plan['minimum_tio2']))
             values['top_n']=cols[1].number_input('Candidates',1,50,int(plan['top_n']))
@@ -153,9 +156,14 @@ if page == 'Explore':
         layer=st.selectbox('Surface layer',['TiO₂ abundance','Optical maturity','Terrain groups','Modeled solar-wind exposure'])
         
         # Simple CRS maps lunar longitude/latitude directly; Earth distance tools are disabled.
-        m=leafmap.Map(center=[0,0],zoom=1,tiles=None,crs='Simple',draw_control=False,
-                      measure_control=False,fullscreen_control=True,latlon_control=False,
+        # Keep map navigation bounded by the same full survey footprint as the controls.
+        m=leafmap.Map(max_bounds=True,min_lat=-50,max_lat=50,min_lon=-180,max_lon=180,
+                      max_bounds_viscosity=1.0,center=[0,0],zoom=1,tiles=None,crs='Simple',draw_control=False,
+                      measure_control=False,fullscreen_control=False,latlon_control=False,
                       search_control=False,scale_control=False)
+        # Add exactly one fullscreen control explicitly. Leafmap forwards its flag
+        # to Leaflet and also adds a plugin, which can create duplicate buttons.
+        folium.plugins.Fullscreen().add_to(m)
         
         # Remove any default Earth tile layers that the map constructor may add.
         for key in list(m._children):
@@ -211,8 +219,6 @@ if page == 'Explore':
                 icon=folium.DivIcon(html=f'<div style="background:#76e0c5;color:#101722;border:2px solid white;border-radius:50%;width:25px;height:25px;text-align:center;font-weight:bold">{rank}</div>')).add_to(m)
         p=st.session_state.plan
         m.fit_bounds([[p['south'],p['west']],[p['north'],p['east']]])
-        m.fit_bounds([[p['south'],p['west']],[p['north'],p['east']]])
-
         # Leafmap's Streamlit helper uses a deprecated HTML component. Render
         # the same app-generated map HTML through Streamlit's current iframe API.
         # Keep the helper's layer control and the existing 410-pixel map height.
@@ -220,7 +226,6 @@ if page == 'Explore':
         # never insert user questions or model-generated HTML into this iframe.
         m.add_layer_control()
         st.iframe(m.to_html(), height=410)
-        
         st.caption('Lunar longitude/latitude · sampled raster preview, not full-resolution imagery. Continuous layers: dark = low, gold = high. Terrain groups: mint 0 · gold 1 · violet 2 · pink 3 · blue 4 · yellow 5.')
         if field == 'solar_wind_exposure':
             st.caption('Modeled relative exposure: fixed 0–1 color scale; 1 = equatorial farside reference. Shielded orbit fraction f=0.20. No measured particle flux, terrain correction, or He-3 estimate.')
@@ -232,7 +237,8 @@ if page == 'Explore':
         if result.empty: st.info(explain(result,p))
         else:
             # Keep all three inputs alongside labels for traceable exports.
-            columns=['site_id','latitude','longitude','tio2','omat','solar_wind_exposure','clustering_space','terrain_model','terrain_features','cluster','kmeans_cluster','score']
+            # Show the terrain group once; retain modeling metadata in the underlying data.
+            columns=['site_id','latitude','longitude','tio2','omat','solar_wind_exposure','cluster','score']
             st.dataframe(result[columns].round(3),hide_index=True,width='stretch')
             st.download_button('Download shortlist (CSV)',result.assign(tio2_source=SOURCE_PAGES['tio2'],omat_source=SOURCE_PAGES['omat'],exposure_model_source=EXPOSURE_MODEL['source'],exposure_model_version=EXPOSURE_MODEL['version'],exposure_shielded_fraction=EXPOSURE_MODEL['shielded_fraction']).to_csv(index=False),'lunar-shortlist.csv','text/csv')
             st.download_button('Download query & provenance',json.dumps({'plan':p,'provenance':st.session_state.provenance,'exposure_model':EXPOSURE_MODEL,'terrain_model':'K-means','terrain_diagnostics':active_data.attrs['terrain_diagnostics']},indent=2,default=str),'provenance.json','application/json')

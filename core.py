@@ -15,7 +15,8 @@ from sklearn.metrics import silhouette_score
 
 # DEFAULT defines the initial search region in degrees, minimum TiO2 in wt%,
 # maximum shortlist size, and ranking priority. Callers copy it before editing.
-DEFAULT = dict(west=-60., east=60., south=-40., north=40., minimum_tio2=2., top_n=8, priority='balanced')
+# Start with the full supported survey footprint: all longitudes, 50 S to 50 N.
+DEFAULT = dict(west=-180., east=180., south=-50., north=50., minimum_tio2=2., top_n=8, priority='balanced')
 
 # OpenAI configuration: an environment variable can select another model that
 # supports Responses API Structured Outputs. The app also reads Streamlit secrets.
@@ -95,7 +96,6 @@ def geographic_exposure(latitude, longitude, shielded_fraction=EXPOSURE_SHIELDED
     # Division by 2 fixes a global reference, independent of the selected region.
     # Clip roundoff only; the mathematical model already lies between zero and one.
     return np.clip(np.cos(np.deg2rad(lat)) * longitude_factor / 2., 0., 1.)
-
 
 # MoonScout.ipynb cell 4
 # export: core.py
@@ -177,9 +177,10 @@ def validate_plan(plan):
         if isinstance(plan[key], bool) or not isinstance(plan[key], (float,int)) or not np.isfinite(plan[key]):
             raise ValueError(f'Invalid numeric value for {key}.')
     
-    # Require ordered lunar bounds; a single region cannot cross the date line.
-    if not -180<=plan['west']<plan['east']<=180 or not -90<=plan['south']<plan['north']<=90:
-        raise ValueError('Use ordered lunar bounds: west < east, south < north. Split dateline-crossing regions.')
+    # Restrict every plan (including agent requests) to the supported map footprint.
+    # A single region must remain ordered and cannot cross the date line.
+    if not -180<=plan['west']<plan['east']<=180 or not -50<=plan['south']<plan['north']<=50:
+        raise ValueError('Use ordered lunar bounds: -180 <= west < east <= 180 and -50 <= south < north <= 50. Split dateline-crossing regions.')
     
     # Constrain the TiO2 threshold and require a whole-number shortlist size.
     if not 0<=plan['minimum_tio2']<=15 or not 1<=plan['top_n']<=50 or int(plan['top_n'])!=plan['top_n']:
@@ -248,7 +249,7 @@ def plan_query(query, current, api_key=None, model=OPENAI_MODEL):
     system = (
         'Translate lunar prospecting requests into the supplied JSON schema. '
         'Preserve current plan values unless the user changes them. '
-        'Bounds are degrees east [-180,180] and north [-90,90]; minimum_tio2 is wt%. '
+        'Bounds are degrees east [-180,180] and north [-50,50]; minimum_tio2 is wt%. '
         'top_n must be 1-50. priority is balanced, tio2, maturity, or exposure. '
         'Lower OMAT means greater optical maturity. Best spots means balanced proxy ranking. '
         'Only geographic bounds, TiO2 thresholds, candidate count, and these ranking priorities are supported. '

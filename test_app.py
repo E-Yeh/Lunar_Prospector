@@ -73,6 +73,55 @@ class OpenAIPlannerTests(unittest.TestCase):
                 plan_query('top 5', DEFAULT, api_key='test-only-key')
             self.assertNotIn('private details', str(caught.exception))
 
+    def test_safe_authentication_diagnostics(self):
+        """Differentiate 401/403 using identifiers while omitting raw provider messages."""
+        secret = 'sk-proj-private-fixture-12345'
+        for status in [401, 403]:
+            response = SimpleNamespace(status_code=status,
+                headers={'x-request-id': 'req_fixture-123', 'Authorization': 'Bearer ' + secret},
+                json=lambda: {'error': {'code': 'invalid_api_key', 'type': 'invalid_request_error',
+                                       'message': 'Incorrect API key provided: ' + secret}})
+            with self.subTest(status=status), patch('core.requests.post', return_value=response):
+                with self.assertLogs('moonscout.openai', level='WARNING') as logs:
+                    with self.assertRaisesRegex(ValueError, 'authentication failed') as caught:
+                        plan_query('private query', DEFAULT, api_key=secret)
+            record = logs.records[0]
+            fields = json.loads(record.getMessage().split(': ', 1)[1])
+            self.assertEqual(fields, {'http_status': status, 'error_code': 'invalid_api_key',
+                                     'error_type': 'invalid_request_error', 'request_id': 'req_fixture-123'})
+            self.assertNotIn(secret, repr(record.__dict__))
+            self.assertNotIn('private query', record.getMessage())
+            self.assertNotIn('Authorization', record.getMessage())
+            self.assertIsNone(record.exc_info)
+            self.assertNotIn(secret, str(caught.exception))
+
+    def test_diagnostic_fields_cannot_echo_credentials(self):
+        """Malicious identifiers, key echoes, and log-injection strings are suppressed."""
+        from core import log_openai_failure
+        secret = 'private-key-fixture'
+        for value in [secret, 'prefix-' + secret + '-suffix', secret.upper(),
+                      'sk-proj-another-private-key', 'invalid\nInjected log', 'x' * 129, {'key': secret}]:
+            response = SimpleNamespace(status_code=401, headers={'x-request-id': value},
+                json=lambda: {'error': {'code': value, 'type': value, 'message': secret}})
+            with self.subTest(value_type=type(value).__name__), self.assertLogs('moonscout.openai') as logs:
+                log_openai_failure(response, secret)
+            fields = json.loads(logs.records[0].getMessage().split(': ', 1)[1])
+            self.assertEqual(fields, {'http_status': 401, 'error_code': None,
+                                     'error_type': None, 'request_id': None})
+            self.assertNotIn(secret, repr(logs.records[0].__dict__))
+
+    def test_non_json_error_and_success_logging(self):
+        """Malformed provider bodies do not mask HTTP errors; successful calls are not logged."""
+        secret = 'sk-proj-parser-fixture'
+        response = SimpleNamespace(status_code=403, headers={})
+        with patch.object(response, 'json', create=True, side_effect=ValueError(secret)), patch('core.requests.post', return_value=response):
+            with self.assertLogs('moonscout.openai') as logs:
+                with self.assertRaisesRegex(ValueError, 'authentication failed'):
+                    plan_query('top five', DEFAULT, api_key=secret)
+        self.assertNotIn(secret, repr(logs.records[0].__dict__))
+        with patch('core.requests.post', return_value=api_response()), self.assertNoLogs('moonscout.openai'):
+            plan_query('top five', DEFAULT, api_key=secret)
+
 # AutomaticSourceTests groups query, real-data cache, UI, and failure-path
 # checks. Source-loading tests may download publisher data on a cold cache.
 class AutomaticSourceTests(unittest.TestCase):
@@ -166,7 +215,9 @@ class AutomaticSourceTests(unittest.TestCase):
         from core import TERRAIN_FEATURES, TERRAIN_GROUPS
         self.assertEqual(data.attrs['terrain_diagnostics']['features'],TERRAIN_FEATURES)
         self.assertEqual(data.cluster.nunique(),TERRAIN_GROUPS)
-        self.assertTrue((at.dataframe[0].value['terrain_model']=='K-means').all())
+        # The shortlist exposes one terrain label and hides redundant model metadata.
+        self.assertIn('cluster', at.dataframe[0].value.columns)
+        self.assertTrue({'clustering_space','terrain_model','terrain_features','kmeans_cluster'}.isdisjoint(at.dataframe[0].value.columns))
         [s for s in at.selectbox if s.label=='Surface layer'][0].set_value('Terrain groups').run()
         self.assertFalse(at.exception)
         at.sidebar.radio[0].set_value('Methods & project').run()
@@ -288,7 +339,6 @@ class TerrainClusteringTests(unittest.TestCase):
         # This label-only numerical fixture checks the undefined metric case.
         from core import sampled_silhouette
         self.assertIsNone(sampled_silhouette(np.zeros((3,3)),[0,0,0],np.arange(3)))
-
 
 # MoonScout.ipynb cell 19
 # export: test_app.py
