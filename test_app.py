@@ -478,6 +478,7 @@ class ChatAnalysisTests(unittest.TestCase):
         self.assertIn('compare candidates',body['systemInstruction']['parts'][0]['text'])
         self.assertEqual(result['ranks'],[1,2])
 
+
 # MoonScout.ipynb cell 19
 # export: test_app.py
 
