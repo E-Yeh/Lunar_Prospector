@@ -3,7 +3,7 @@
 # export: core.py
 
 # Import JSON/regex helpers, numerical tables, HTTP requests, and scikit-learn tools
-# Used for deterministic analysis and OpenAI query planning.
+# Used for deterministic analysis and Gemini query planning.
 import json
 import os
 import numpy as np
@@ -18,13 +18,13 @@ from sklearn.metrics import silhouette_score
 # Start with the full supported survey footprint: all longitudes, 50 S to 50 N.
 DEFAULT = dict(west=-180., east=180., south=-50., north=50., minimum_tio2=2., top_n=8, priority='balanced')
 
-# OpenAI configuration: an environment variable can select another model that
-# supports Responses API Structured Outputs. The app also reads Streamlit secrets.
-OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4.1-mini')
+# Gemini configuration: an environment variable can select another model that
+# supports Gemini structured JSON outputs. The app also reads Streamlit secrets.
+GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite')
 
 # Optional code-based key location requested by the project owner. Leave empty
-# for a published repository and configure OPENAI_API_KEY in Streamlit secrets.
-OPENAI_API_KEY = ''
+# for a published repository and configure GEMINI_API_KEY in Streamlit secrets.
+GEMINI_API_KEY = ''
 
 # A strict envelope lets the model explicitly decline unsupported requests.
 # Every plan field is required; validate_plan still enforces numeric/business rules.
@@ -198,16 +198,16 @@ import logging
 import re
 
 
-def log_openai_failure(response, api_key):
+def log_gemini_failure(response, api_key):
     """Log status and safe identifiers without exposing credentials or raw bodies."""
     def safe_identifier(value):
         """Keep bounded identifier tokens; discard credential-like or unsafe text."""
         # Provider fields are untrusted. Reject an entire field if it contains
-        # the key we sent, any sk- credential marker, whitespace, or punctuation
+        # the key we sent, common credential markers, whitespace, or punctuation
         # outside this narrow identifier alphabet. Do not log partial key values.
         if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', value):
             return None
-        if (api_key and api_key.casefold() in value.casefold()) or 'sk-' in value.casefold():
+        if (api_key and api_key.casefold() in value.casefold()) or 'sk-' in value.casefold() or 'aiza' in value.casefold():
             return None
         return value
 
@@ -225,31 +225,34 @@ def log_openai_failure(response, api_key):
     status = getattr(response, 'status_code', None)
     diagnostic = {
         'http_status': status if type(status) is int and 100 <= status <= 599 else None,
-        'error_code': safe_identifier(error.get('code')),
-        'error_type': safe_identifier(error.get('type')),
+        # Google uses a numeric HTTP-style code and a symbolic status.
+        'error_code': error.get('code') if type(error.get('code')) is int
+                      and 100 <= error['code'] <= 599 else safe_identifier(error.get('code')),
+        'error_type': safe_identifier(error.get('status')),
         'request_id': safe_identifier(request_id),
     }
     # Never include error.message: authentication messages can repeat a key.
     # Likewise omit Authorization, other headers, URL parameters, question text,
     # model output, and traceback details. Null fields mean absent or suppressed.
-    logging.getLogger('moonscout.openai').warning(
-        'OpenAI request failed: %s', json.dumps(diagnostic, sort_keys=True))
+    logging.getLogger('moonscout.gemini').warning(
+        'Gemini request failed: %s', json.dumps(diagnostic, sort_keys=True))
 
 
-# plan_query sends a question and current constraints to OpenAI and returns a
+# plan_query sends a question and current constraints to Gemini and returns a
 # validated plan. It never sends raster files, executes model code, or uses an
 # offline parser. Failed requests leave state management to the calling UI.
-def plan_query(query, current, api_key=None, model=OPENAI_MODEL):
+def plan_query(query, current, api_key=None, model=GEMINI_MODEL):
     if not query.strip():
         raise ValueError('Enter a prospecting question.')
     validate_plan(current)
-    key = (api_key or os.getenv('OPENAI_API_KEY') or OPENAI_API_KEY).strip()
+    key = (api_key or os.getenv('GEMINI_API_KEY') or GEMINI_API_KEY).strip()
     if not key:
-        raise ValueError('Configure OPENAI_API_KEY in Streamlit secrets or the server environment.')
+        raise ValueError('Configure GEMINI_API_KEY in Streamlit secrets or the server environment.')
     system = (
         'Translate lunar prospecting requests into the supplied JSON schema. '
         'Preserve current plan values unless the user changes them. '
         'Bounds are degrees east [-180,180] and north [-50,50]; minimum_tio2 is wt%. '
+        'Requests outside these bounds are unsupported: set supported=false and retain the current plan. '
         'top_n must be 1-50. priority is balanced, tio2, maturity, or exposure. '
         'Lower OMAT means greater optical maturity. Best spots means balanced proxy ranking. '
         'Only geographic bounds, TiO2 thresholds, candidate count, and these ranking priorities are supported. '
@@ -261,50 +264,56 @@ def plan_query(query, current, api_key=None, model=OPENAI_MODEL):
         'Never silently drop an unsupported constraint or invent measurements. '
         'For supported requests set supported=true. Current plan: ' + json.dumps(current)
     )
-    # REST avoids an additional SDK dependency. Disable response storage and bound
-    # connection/read waits. Credentials stay in the server-side Authorization header.
+    # Use Google's native REST API without adding an SDK to the Streamlit app.
+    # Send the key only in a server-side header, never in the URL or diagnostics.
+    # Restrict the model to a bare ID so configuration cannot alter the endpoint.
+    if not re.fullmatch(r'[A-Za-z0-9._-]+', model):
+        raise ValueError('Configure GEMINI_MODEL with a bare Gemini model ID.')
     try:
         response = requests.post(
-            'https://api.openai.com/v1/responses',
-            headers={'Authorization': f'Bearer {key}'},
+            f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+            headers={'x-goog-api-key': key},
             json={
-                'model': model, 'store': False, 'max_output_tokens': 1200,
-                'input': [{'role': 'system', 'content': system},
-                          {'role': 'user', 'content': query}],
-                'text': {'format': {'type': 'json_schema', 'name': 'lunar_query',
-                                    'strict': True, 'schema': PLAN_SCHEMA}},
+                'systemInstruction': {'parts': [{'text': system}]},
+                'contents': [{'role': 'user', 'parts': [{'text': query}]}],
+                # Request the same constrained plan schema; local validation below
+                # still rejects unsupported fields and out-of-range values.
+                'generationConfig': {'responseMimeType': 'application/json',
+                                     'responseJsonSchema': PLAN_SCHEMA,
+                                     'maxOutputTokens': 8192},
             }, timeout=(10, 90),
         )
     except requests.RequestException:
-        raise ValueError('OpenAI could not be reached. Please retry shortly.') from None
+        raise ValueError('Gemini could not be reached. Please retry shortly.') from None
     # Log safe server-side diagnostics before preserving the existing UI errors.
     # This distinguishes 401 from 403 without changing benchmark error handling.
     if response.status_code != 200:
-        log_openai_failure(response, key)
+        log_gemini_failure(response, key)
     # Do not echo raw provider errors, request headers, or keys into the public UI.
     if response.status_code in (401, 403):
-        raise ValueError('OpenAI authentication failed. Check the server API key and project access.')
+        raise ValueError('Gemini authentication failed. Check the server API key and project access.')
     if response.status_code == 429:
-        raise ValueError('OpenAI quota or rate limit reached. Check billing or retry later.')
+        raise ValueError('Gemini quota or rate limit reached. Check billing or retry later.')
     if response.status_code != 200:
-        raise ValueError('OpenAI request failed. Check the configured model and service availability.')
+        raise ValueError('Gemini request failed. Check the configured model and service availability.')
     try:
         payload = response.json()
-        if payload.get('status') != 'completed':
+        # Accept only a complete, unblocked candidate. Truncation or safety
+        # filtering must never apply a partial plan or overwrite previous results.
+        if payload.get('promptFeedback', {}).get('blockReason'):
+            raise ValueError('blocked')
+        candidates = payload.get('candidates', [])
+        if len(candidates) != 1 or candidates[0].get('finishReason') != 'STOP':
             raise ValueError('incomplete')
-        # Responses may contain non-message items. Read only assistant text and
-        # reject refusals instead of treating them as a valid query plan.
-        content = [part for item in payload.get('output', [])
-                   if item.get('type') == 'message' for part in item.get('content', [])]
-        if any(part.get('type') == 'refusal' for part in content):
-            raise ValueError('refused')
-        envelope = json.loads(''.join(part['text'] for part in content
-                                      if part.get('type') == 'output_text'))
+        parts = candidates[0].get('content', {}).get('parts', [])
+        # Thinking-model parts are not the final structured answer.
+        envelope = json.loads(''.join(part['text'] for part in parts
+                                      if 'text' in part and not part.get('thought')))
         if set(envelope) != {'supported', 'plan'} or type(envelope['supported']) is not bool:
             raise ValueError('invalid envelope')
         plan = validate_plan(envelope['plan'])
     except (ValueError, TypeError, KeyError, AttributeError):
-        raise ValueError('OpenAI did not return a complete valid query plan. Please rephrase or retry.') from None
+        raise ValueError('Gemini did not return a complete valid query plan. Please rephrase or retry.') from None
     if not envelope['supported']:
         raise ValueError('This request requires unavailable data or constraints. Use lunar bounds, TiO2, optical maturity, modeled exposure ranking, and candidate count.')
     return plan

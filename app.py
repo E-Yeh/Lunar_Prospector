@@ -12,7 +12,7 @@ import leafmap.foliumap as leafmap
 import folium
 # Altair (bundled with Streamlit) displays the clustering inputs.
 import altair as alt
-from core import DEFAULT, fit_terrain, plan_query, rank_sites, explain, OPENAI_API_KEY, OPENAI_MODEL, EXPOSURE_MODEL, TERRAIN_FEATURE_LABEL, TERRAIN_GROUPS
+from core import DEFAULT, fit_terrain, plan_query, rank_sites, explain, GEMINI_API_KEY, GEMINI_MODEL, EXPOSURE_MODEL, TERRAIN_FEATURE_LABEL, TERRAIN_GROUPS
 from rasters import load_sources, SOURCE_PAGES
 
 # Configure the browser page and inject the interface's compact visual styling.
@@ -33,10 +33,10 @@ def server_setting(name, default=''):
         value = None
     return str(value or os.getenv(name) or default).strip()
 
-api_key = server_setting('OPENAI_API_KEY', OPENAI_API_KEY)
-model = server_setting('OPENAI_MODEL', OPENAI_MODEL)
+api_key = server_setting('GEMINI_API_KEY', GEMINI_API_KEY)
+model = server_setting('GEMINI_MODEL', GEMINI_MODEL)
 
-# Navigation and query-engine status. All questions use OpenAI.
+# Navigation and query-engine status. All questions use Gemini.
 with st.sidebar:
     st.markdown('### 🌘 MoonScout')
     st.caption('LUNAR PROSPECTING WORKSPACE')
@@ -45,9 +45,9 @@ with st.sidebar:
     st.caption('Clustering inputs: TiO₂, OMAT, and modeled exposure.')
     st.divider()
     st.caption('QUERY ENGINE')
-    st.caption(f'OpenAI · {model}')
+    st.caption(f'Gemini · {model}')
     if not api_key:
-        st.warning('Set OPENAI_API_KEY in the app secrets to enable questions.')
+        st.warning('Set GEMINI_API_KEY in the app secrets to enable questions.')
     st.divider()
     st.write('No dataset loaded' if st.session_state.data is None else 'Source raster data')
     if st.session_state.data is not None:
@@ -124,7 +124,7 @@ if page == 'Explore':
                     results=rank_sites(active_data,new_plan)
                     response=explain(results,new_plan)
                 st.session_state.plan=new_plan
-                st.session_state.history.append((question,response,f'OpenAI · {model}'))
+                st.session_state.history.append((question,response,f'Gemini · {model}'))
             except Exception as error:
                 st.error(f'Query stopped; previous results retained. {error}')
         
@@ -296,5 +296,5 @@ else:
         st.json(st.session_state.provenance)
     st.caption('OMAT uses the publisher-provided 4 ppd scientific overview of the linked 512 ppd product. The map samples every 2 degrees and cannot identify local maxima at full raster resolution. Credit: JAXA/SELENE; Lemelin et al. (2016).')
     st.markdown('### Sources & setup')
-    st.markdown('- [LROC WAC TiO₂ product and calibration](https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2)\n- [USGS Kaguya OMAT product](https://astrogeology.usgs.gov/search/map/kaguya_lunar_multiband_imager_mi_derived_optical_maturity_omat_50n50s_512ppd_59mpp)\n- [Leafmap Streamlit integration](https://leafmap.org/foliumap/)\n- [OpenAI Responses API](https://developers.openai.com/api/docs/guides/responses)')
-    st.info('Questions use the OpenAI Responses API; there is no offline parser. The question and current plan are sent to OpenAI. Ranking and result summaries use deterministic code and real raster samples. Live-model evaluation and real-product calibration validation remain follow-up work.')
+    st.markdown('- [LROC WAC TiO₂ product and calibration](https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2)\n- [USGS Kaguya OMAT product](https://astrogeology.usgs.gov/search/map/kaguya_lunar_multiband_imager_mi_derived_optical_maturity_omat_50n50s_512ppd_59mpp)\n- [Leafmap Streamlit integration](https://leafmap.org/foliumap/)\n- [Gemini generateContent API](https://ai.google.dev/api/generate-content)')
+    st.info('Questions use the Gemini generateContent API; there is no offline parser. The question and current plan are sent to Gemini. Ranking and result summaries use deterministic code and real raster samples. Live-model evaluation and real-product calibration validation remain follow-up work.')
