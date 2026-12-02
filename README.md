@@ -1,4 +1,8 @@
-# MoonScout — automatically loaded lunar prospecting
+# MoonScout â€” automatically loaded lunar prospecting
+
+For the 32-case agent benchmark, optional Inspect AI runner, scoring rules and
+commands, see [evaluations/README.md](evaluations/README.md). Evaluation tooling
+is separate from the application notebook; it changes no notebook cells.
 
 The app loads all its scientific data itself. There are no file uploaders, local-path fields, import screens, or configurable source URLs.
 
@@ -15,23 +19,22 @@ Open http://localhost:8501. First launch downloads about 1.2 GB into `.data/` be
 ## Fixed sources
 
 - LROC WAC TiO2: https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2
-- USGS Kaguya MI SMFe: https://astrogeology.usgs.gov/search/map/moon_selene_kaguya_mi_derived_submicroscopic_metallic_iron_mosaic_59m
 - USGS Kaguya MI OMAT: https://astrogeology.usgs.gov/search/map/kaguya_lunar_multiband_imager_mi_derived_optical_maturity_omat_50n50s_512ppd_59mpp
 
 `rasters.py` downloads all eight WAC scientific PDS IMG abundance tiles from the LROC archive. The TIFFs under EXTRAS/BROWSE are 8-bit display products and are deliberately not used as wt% measurements. The IMG label identifies float32 TiO2 wt% values, about 400 m/pixel, and lunar projection metadata.
 
-For OMAT and SMFe the app downloads the publisher's 4 ppd scientific overview of the same 50N–50S product from the USGS Astrogeology distribution:
+For OMAT the app downloads the publisher's 4 ppd scientific overview of the same 50Nâ€“50S product from the USGS Astrogeology distribution:
 https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Lunar_MI_mineral_maps/index.html
 
-This is real source data at lower resolution, not the 59 m/pixel full-resolution raster. The full-resolution product is 184320×51200 float pixels (about 38 GB uncompressed). The app labels the overview resolution in the interface and provenance. Credit JAXA/SELENE and Lemelin et al. (2016).
+This is real source data at lower resolution, not the 59 m/pixel full-resolution raster. The full-resolution product is 184320Ã—51200 float pixels (about 38 GB uncompressed). The app labels the overview resolution in the interface and provenance. Credit JAXA/SELENE and Lemelin et al. (2016).
 
 ## Processing and provenance
 
-A common 2-degree grid spans 180W–180E and 50S–50N. The app samples the nearest source pixel at grid centers, transforms coordinates using each raster's lunar CRS and handles longitude wrapping. It excludes missing or out-of-range samples (TiO2 0–15 wt%; OMAT 0–1; finite, nonnegative SMFe). No missing measurement is fabricated or interpolated. This coarse overview cannot identify small local maxima or establish site suitability.
+A common 2-degree grid spans 180Wâ€“180E and 50Sâ€“50N. The app samples the nearest source pixel at grid centers, transforms coordinates using each raster's lunar CRS and handles longitude wrapping. It excludes missing or out-of-range samples (TiO2 0â€“15 wt%; OMAT 0â€“1). No missing measurement is fabricated or interpolated. This coarse overview cannot identify small local maxima or establish site suitability.
 
 Atomic downloads include source URL, resolved URL, byte count and a locally calculated SHA-256 digest in `.data/`. The digest records downloaded content; it is not an independent publisher checksum. The sample cache is versioned. To refresh data, stop the server and remove `.data/` before restarting. Source URLs are fixed in code. Only successful complete downloads become cached files.
 
-StandardScaler and KMeans use TiO2 and OMAT, k=6, n_init=10, seed 530. Terrain groups appear on Leafmap and in the candidate table. Balanced ranking is a separate heuristic: 65% TiO2 percentile and 35% inverse-OMAT percentile. Neither is a measured helium-3 concentration. WAC values below 2 wt% are below its detection limit. There are no slope, landing safety or economics layers.
+StandardScaler and KMeans use TiO2, OMAT, and modeled solar-wind exposure, k=6, n_init=10, seed 530. Terrain groups appear on Leafmap and in the candidate table. Balanced ranking is a separate heuristic: 65% TiO2 percentile and 35% inverse-OMAT percentile. Neither is a measured helium-3 concentration. WAC values below 2 wt% are below its detection limit. There are no slope, landing safety or economics layers.
 
 ## Modeled relative solar-wind exposure
 
@@ -66,217 +69,107 @@ incoming particles retained in soil. Terrain, local magnetic shielding, exposure
 age, retention, saturation, and historical solar-wind changes are not modeled.
 
 Select **Modeled solar-wind exposure** in Surface layer, or **exposure** in Rank by.
-The map uses a fixed 0–1 color scale. Try `highest solar wind exposure`, then
+The map uses a fixed 0â€“1 color scale. Try `highest solar wind exposure`, then
 `top 5`; current geographic and TiO2 constraints remain in effect. Measured flux,
 exposure thresholds, time-dependent requests, and He-3 estimates remain unsupported.
 The shortlist, marker popups, and explanations include the index. CSV exports
 include the model source, version, and shielding fraction; JSON provenance includes
 all assumptions separately from the downloaded raster receipts.
 
-By default, K-means uses TiO2 and OMAT; the feature experiment can add modeled
-exposure to both clustering methods. The 65/35 balanced score is unchanged;
-exposure ranking is an explicit alternative. The model is evaluated only at valid
-source samples and never substitutes for missing TiO2 or OMAT. Existing raster
-caches can be reused; the app resets old session data when loading this version.
+## Terrain clustering
 
-### Exact notebook change locations
+K-means uses **TiO2, OMAT, and modeled solar-wind exposure** in every fit.
+StandardScaler centers each input and scales it to unit variance. The existing
+six groups (IDs 0â€“5), ten initializations, and random seed 530 are retained.
+Coordinates influence clustering through exposure, not as additional inputs.
 
-Cell numbers below are **1-based file order**, including Markdown cells, not execution counts.
-Existing cell IDs and order are preserved.
+Equal scaling is a modeling choice, not a scientific reliability weighting.
+Exposure can produce broad geographic divisions. Groups describe similarity in
+these three inputs, not established terrain classes or helium-3 levels. Their
+numeric labels and colors are arbitrary within the fit.
 
-| Cell | Stable cell ID | Change |
-| --- | --- | --- |
-| 2 | `804c2993` | Navigation note for analysis changes. |
-| 3 | `b2e65865` | Exposure configuration, provenance, commented `geographic_exposure` function; planner schema enum. |
-| 4 | `59643e57` | Fit six-group feature/PCA experiments and record diagnostics. |
-| 5 | `c5b30403` | Validate the exposure ranking priority. |
-| 6 | `90139b91` | Planner instructions distinguish relative modeled exposure from unavailable measurements. |
-| 7 | `d74c716c` | Descending exposure ranking with existing filters and stable tie-breaking. |
-| 8 | `f2835424` | Grounded result explanation includes exposure and its qualification. |
-| 14 | `11d04713` | Navigation note for interface changes. |
-| 15 | `dec08d5e` | Map, controls, shortlist, popups, exports, session migration, and Methods documentation. |
-| 17 | `d079472d` | Imports for model tests. |
-| 18 | `3d403ed8` | Model tests and real-source UI integration checks. |
+**Methods & project** shows group counts, physical-unit means of all three inputs,
+TiO2/OMAT and TiO2/exposure scatterplots using the same repeatable subset of up to
+2,000 samples, and silhouette evaluated on up to 1,500 samples. The 2D projections
+do not show the entire clustering space. Silhouette measures distance separation,
+not geological accuracy or helium-3 predictive performance.
 
-Exporting also updates `core.py`, `app.py`, and `test_app.py`; `rasters.py` is unchanged.
-The generated files are required for Streamlit Cloud deployment.
+The fit runs once per session on all valid source samples. Query filters do not
+refit groups. CSV exports include inputs and terrain labels; JSON includes the
+feature list, scaler parameters, seed, group count, diagnostics, and exposure
+assumptions. Balanced ranking remains 65% TiO2 percentile plus 35% inverse-OMAT
+percentile. Exposure ranking remains an explicit alternative.
 
-Run the offline model and mocked-planner checks after exporting:
+Sample cache version 3 rebuilds older sampled tables from the nine required
+source rasters, reusing valid cached downloads. This restores the TiO2/OMAT
+validity mask rather than inheriting earlier filtering. The restored sample
+population may change percentile ranks. Existing fitted session data resets
+when this version loads. Missing raster measurements are never filled.
+
+### Notebook implementation locations
+
+Cell numbers are 1-based file order, including Markdown cells. IDs and order are
+preserved. In-code comments explain preprocessing, evaluation, caching, and tests.
+
+| Cell | Responsibility |
+| --- | --- |
+| 3 | Core imports and geographic exposure model. |
+| 4 | Three-input K-means, standardization, validation, and diagnostics. |
+| 8 | Explanations identify fit inputs and standardized space. |
+| 10, 13 | Two raster sources and versioned sample-cache rebuild. |
+| 15 | Single fit, map, shortlist, profiles, plots, exports, and Methods text. |
+| 18 | Real-source fit, cache migration, and Streamlit integration tests. |
+
+The notebook is the source of truth. Regenerate all four deployment modules:
 
 ```text
 python run_notebooks.py --check
-python -m unittest -v test_app.GeographicExposureTests test_app.OpenAIPlannerTests
+python -m unittest -v
 ```
 
-The model tests cover reference values, longitude wrapping, hemispheric symmetry,
-branch continuity, invalid inputs, range, shielding sensitivity, and an independent
-numerical orbital integration. Full `python -m unittest -v` also exercises the app
-against publisher rasters and can download about 1.2 GB on first use. These checks
-verify the implementation, not empirical accuracy of exposure or He-3 predictions.
+Full tests use publisher rasters and may download about 1.2 GB on a cold cache.
+Exposure numerical tests and mocked planner checks can run independently:
 
-## K-means / GMM comparison
-
-K-means remains the default. After loading Explore, choose **Terrain model → GMM**
-in the sidebar to switch map, popup, shortlist and explanation labels. Both models
-are fitted once per session on the same standardized TiO2 and OMAT rows, with six
-groups, ten starts and seed 530. The default excludes coordinates and solar-wind
-exposure; the feature/PCA experiments below optionally add exposure and SMFe.
-GMM uses full covariance, `reg_covar=1e-6`, and `max_iter=300`. Failed or unconverged
-GMM fits are reported and disabled; K-means remains available.
-
-**Methods & project** compares group sizes and feature averages, matched-axis
-scatterplots (same 2,000-row sample), silhouettes (same 1,500-row sample), adjusted
-Rand agreement, an assignment cross-tab, and ambiguous GMM memberships. Both
-sample sizes are capped by the available row count. GMM BIC/AIC are provided for
-later comparisons of GMM configurations on identical data/scaling, not against
-K-means. This implementation fits six components; it does not choose the optimum
-component count or automatically select a winning model.
-
-Silhouette is a hard-label distance diagnostic and may favor compact groups.
-ARI measures agreement, not truth. Group numbers/colors are arbitrary within each
-model. GMM membership probabilities are conditional on its assumptions, not
-calibrated geological confidence or probabilities of helium-3 abundance. Inspect
-group profiles and sensitivity as well as metrics before replacing K-means.
-
-Switching methods preserves query constraints, scores and candidate order. CSV
-exports include both label columns and all `gmm_p_0` ... `gmm_p_5` probabilities
-when GMM succeeds. JSON exports include fit settings, scaling parameters and
-diagnostics; Methods offers full comparison CSV/JSON downloads. Old conversation
-messages retain their original explicitly named model.
-
-Notebook change locations (1-based file order, including Markdown cells):
-- Cell 3: GaussianMixture and adjusted Rand imports.
-- Cell 4: commented `sampled_silhouette`, revised `fit_terrain`, and `select_terrain`.
-- Cell 8: include the selected model name in result explanations.
-- Cell 15: selector, consistent labels/exports, and comparison UI.
-- Cell 18: real-source model tests and GMM switching integration coverage.
-- Cells 2 and 14: section navigation notes.
-
-The notebook remains the source of truth; export `core.py`, `app.py`, and
-`test_app.py` together using `python run_notebooks.py --check`. Run
-`python -m unittest -v` to validate. No additional package installation is needed
-for GMM: scikit-learn is already required; charts use Streamlit's Altair dependency.
-
-## SMFe, PCA, and six-group experiments
-
-All K-means and GMM fits now request **six groups/components** (IDs 0–5).
-These are statistical groups, not six established terrain classes or He-3 levels.
-The default remains K-means on standardized TiO2 + OMAT.
-
-**Clustering features** offers TiO2 + OMAT, plus exposure, plus SMFe, or plus both.
-**Clustering space** selects original standardized features or **PCA (2 components)**.
-Eight experiments are cached per session, each containing both clustering methods.
-Initial fitting takes longer; switching selectors reuses the saved fits.
-
-SMFe comes from the [USGS/JAXA Kaguya derived SMFe product](https://astrogeology.usgs.gov/search/map/moon_selene_kaguya_mi_derived_submicroscopic_metallic_iron_mosaic_59m),
-using its publisher-provided [4 ppd scientific abundance TIFF](https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Lunar_MI_mineral_maps/4ppd/Lunar_Kaguya_MIMap_MineralDeconv_AbundanceSMFe_50N50S.tif).
-This is a separate raster from OMAT, not an SMFe estimate computed from OMAT.
-The product is spectrally modeled; it is not a direct measurement of solar-wind
-flux, accumulated dose, or helium-3. Values retain publisher abundance units:
-the linked label does not specify physical units, so no percent conversion is
-assumed. Standardization removes the numerical scale for clustering but does
-not validate calibration. Credit JAXA/SELENE and Lemelin et al. (2016).
-
-The loader samples SMFe on the existing 2-degree lunar grid, applies raster
-mask/scale/offset metadata, and excludes missing, nonfinite or negative SMFe.
-All experiments use the **same valid TiO2/OMAT/SMFe intersection**, even when SMFe
-is not an input. Cache version 2 rebuilds this shared sample mask. A version-1 sample cache with
-matching source URLs reuses its TiO2/OMAT values and receipts, sampling only the
-new SMFe raster; a fresh installation downloads all ten source products.
-This may change the old baseline's samples and percentile scores; switching
-experiments within the new version preserves samples, score, query and shortlist.
-SMFe has its own map layer, group-profile averages, source receipt and CSV column.
-
-PCA is preprocessing followed by K-means/GMM, not a standalone clustering method.
-A full deterministic SVD is fitted after StandardScaler, without whitening.
-The PCA experiment uses the first two scores. The baseline with two input
-features retains all variance (a rotation); three-/four-feature experiments
-discard variance and can change group assignments. PCA can highlight redundancy
-between OMAT and SMFe, but low-variance information may still be useful.
-PCA does not guarantee stronger geological interpretation or He-3 prediction.
-
-In **Methods & project**, inspect variance fractions, cumulative variance,
-component coefficients, feature correlations, and matched-axis PC1/PC2 plots.
-Component coefficients multiply standardized inputs; their signs are arbitrary.
-CSV exports include PC1/PC2 scores and `clustering_space`; JSON includes all
-components, PCA means, scaling, explained variance and clustering dimensions.
-
-Use **Reference experiment** and **Comparison experiment** to isolate a change:
-compare baseline with SMFe, then compare a fixed feature set before/after PCA.
-ARI and cross-tabs compare assignments independently of arbitrary numeric labels.
-Silhouette and GMM BIC/AIC from different features or reduced spaces are not
-direct evidence of improvement. Balanced ranking remains 65% TiO2 percentile
-plus 35% inverse-OMAT percentile; neither SMFe nor PCA changes that formula.
-
-Exact notebook locations (1-based cell order):
-- **Cell 3:** PCA import.
-- **Cell 4:** `TERRAIN_GROUPS=6`, `FEATURE_SETS`, commented SMFe/PCA preprocessing in `fit_terrain`, scores and diagnostics.
-- **Cell 8:** selected clustering space in result explanations.
-- **Cells 10 and 13:** SMFe source URL, cache version, sampling, common mask and provenance.
-- **Cell 15:** eight cached runs, selectors, six map colors, SMFe layer, PCA diagnostics and paired experiment exports.
-- **Cell 18:** real-source six-group/PCA checks and UI switching tests.
-
-The notebook is edited directly. Run `python run_notebooks.py --check` to regenerate
-`core.py`, `rasters.py`, `app.py` and `test_app.py`, then
-`python -m unittest -v` to test. No new editing scripts or dependencies are required.
-
-## Exposure as a clustering feature
-
-Use **Clustering features** in the sidebar to switch between **TiO2 + OMAT**
-(default) and **TiO2 + OMAT + exposure**. Both K-means and GMM are fitted for each
-feature set once per session on exactly the same valid raster samples. The group
-count (6), starts (10), seed (530), and GMM configuration remain fixed. Switching
-features reuses these results and does not change the query, score, or shortlist
-order. The map, profiles, membership probabilities, and exports use the active fit.
-
-Exposure is calculated from the existing geographic model with shielding fraction
-0.20. It is standardized to unit variance alongside TiO2 and OMAT, not treated as
-a measured quantity or given a calibrated scientific weight. This can introduce
-broad geographic divisions. The balanced score remains the original 65/35 formula.
-
-In **Methods & project**, inspect the additional TiO2/exposure plots and mean
-exposure for each group. **What changes when exposure, SMFe, or PCA is included?** compares each
-algorithm with itself using adjusted Rand agreement and before/after count tables.
-Group numbers are arbitrary; the app does not equate same-numbered groups or report
-a misleading raw percentage of changed labels. ARI measures partition change, not
-improvement. Two- and three-dimensional silhouette scores use different distance
-spaces; BIC/AIC across these different feature spaces are also not comparable.
-
-Download **feature/PCA experiment assignments (CSV)** for paired labels and coordinates,
-and **feature/PCA experiment settings (JSON)** for all cached fits, scaler parameters, model
-assumptions, metrics, and source receipts. Regular shortlist CSVs identify the active
-feature set via `terrain_features`; query JSON includes the active fit settings.
-
-Direct notebook changes: cell 4 adds `include_exposure` to `fit_terrain`; cell 8
-identifies the feature set in explanations; cell 15 adds cached paired fits, the
-selector, comparison displays and downloads; cell 18 tests feature switching,
-probabilities and ranking invariance. Comments explain these choices in place.
-Export the notebook with `python run_notebooks.py --check` before deployment.
+```text
+python -m unittest -v test_app.GeographicExposureTests test_app.GeminiPlannerTests
+```
 
 ## Queries
 
 Try `highest TiO2`, then `top 5`. Region and ranking controls adjust the retrieved candidates. Export the shortlist and provenance from Explore. Methods & project explains the workflow and shows source receipts.
 
-All questions use the OpenAI Responses API with strict Structured Outputs, followed by local plan validation. There is no Ollama service, engine toggle, or offline parser. The default model is `gpt-4.1-mini`; configure `OPENAI_MODEL` server-side to use another Responses/Structured Outputs-compatible model. The existing deterministic retrieval, K-means, ranking, and factual summary remain unchanged.
+All questions use the Gemini generateContent API with structured JSON output, followed by local plan validation. There is no Ollama service, engine toggle, or offline parser. The default model is `gemini-3.5-flash-lite`; configure `GEMINI_MODEL` server-side to use another Gemini structured-output-compatible model. The existing deterministic retrieval, K-means, ranking, and factual summary remain unchanged.
 
 ### Streamlit deployment configuration
 
-In your published app's **Settings → Secrets**, save:
+In your published app's **Settings â†’ Secrets**, save:
 
 ```toml
-OPENAI_API_KEY = "your-key-here"
-OPENAI_MODEL = "gpt-4.1-mini"
+GEMINI_API_KEY = "your-key-here"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 ```
 
-Locally, the same entries can go in `.streamlit/secrets.toml` (already ignored by Git), or environment variables. The notebook's core configuration cell also contains `OPENAI_API_KEY = ''` as the requested optional code-based location. Secrets take precedence over environment variables, then the code default. Never commit a real key in the notebook or generated Python files; use Streamlit secrets for the published app.
+Replace the old `OPENAI_API_KEY` setting with `GEMINI_API_KEY`; the app does not read or fall back to the old key. Use a Gemini Developer API key from Google AI Studio.
+
+Locally, the same entries can go in `.streamlit/secrets.toml` (already ignored by Git), or environment variables. The notebook's core configuration cell also contains `GEMINI_API_KEY = ''` as the requested optional code-based location. Secrets take precedence over environment variables, then the code default. Never commit a real key in the notebook or generated Python files; use Streamlit secrets for the published app.
 
 Save notebook edits and run `python run_notebooks.py --check`, then upload/commit the notebook and generated modules together. Streamlit Cloud can continue using `app.py` as its entry point; it does not export the notebook automatically. This integration uses the existing `requests` dependency, so no new package is required.
 
-Only the submitted question and current plan are sent to OpenAI, not raster files. Requests set `store=false`. Missing credentials disable question submission; authentication, quota, network, refusal, incomplete-output, or validation failures retain previous results and show an error. Manual region controls remain available. API requests incur usage charges; public app visitors use the configured project's key. API protocol and failure handling are tested with mocked responses; live model behavior requires a configured key and has not been validated here.
+Only the submitted question and current plan are sent to Gemini, not raster files. Missing credentials disable question submission; authentication, quota, network, refusal, incomplete-output, or validation failures retain previous results and show an error. Manual region controls remain available. API requests incur usage charges; public app visitors use the configured project's key. API protocol and failure handling are tested with mocked responses; live model behavior requires a configured key and has not been validated here.
 
-References: [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs), [Streamlit secrets](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management).
+References: [Gemini Structured Outputs](https://ai.google.dev/gemini-api/docs/structured-output), [Streamlit secrets](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management).
 
 ## Checks
+
+For failed Gemini HTTP requests, notebook cell 6 writes a server-side warning
+under the logger `moonscout.gemini`. After deploying the notebook and regenerated
+`core.py`, reproduce the error and look in Streamlit Cloud's app logs for
+`Gemini request failed:`. The record contains `http_status`, `error_code`,
+`error_type`, and `request_id`. Missing or suppressed identifiers appear as `null`.
+Raw response bodies, provider messages, Authorization headers, API keys, and
+question text are omitted. Identifier fields are length/character restricted
+and rejected if they contain the supplied credential or a credential marker.
+Public errors identify Gemini but never include raw provider messages. Cell 18 tests the logging safeguards.
 
 ```text
 python -m unittest -v
@@ -305,3 +198,55 @@ Stop a running server with Ctrl+C before exporting changes, then restart. Saved 
 Potential issues: a larger notebook has more Git merge conflicts; saved outputs can bloat the file or expose secrets; moving cells can break definition order; circular imports remain possible. Syntax checks do not replace runtime tests. Writes are atomic per file, not as a four-file transaction, so rerun `--check` after an interrupted export. Avoid simultaneous exporters or editing generated files while the server is running.
 
 The former individual notebooks were moved to a workspace backup outside the deliverable and are not used or included in new archives. Older `.notebook_runtime/` exports are no longer used. No ML, ranking, or scientific data logic was changed by this consolidation.
+
+
+## Chat analysis
+
+Chat can compare visible candidate ranks or site IDs, explain ranking contributions,
+test balanced-score weights, describe terrain groups, compare two bounded regions,
+report coverage limits, and recap recorded analyses. Gemini selects a validated
+operation; Python computes the numeric evidence. Ambiguous selections prompt a
+clarification, and a reply such as "1 and 3" retains the original intent. Cancel
+clarification starts fresh; Clear conversation also clears recorded analyses.
+
+Try "Compare candidates 1 and 3", "Why is candidate 1 first?", "Test ranking
+sensitivity", "Explain terrain groups", "Compare the current and previous regions",
+"Report coverage limitations", and "Summarize this session". Region comparisons
+need two explicit bounding boxes or existing current/previous search regions.
+
+Analysis does not change map settings. Sensitivity varies TiO2 versus inverse-OMAT
+weights using global percentiles and the existing region/filter, with zero exposure
+weight. The default tested TiO2 weights are 0, .25, .5, .65, .75, and 1. Terrain
+profiles use all valid regional samples before the TiO2 filter. Coverage counts
+2-degree grid centers, not lunar surface area; missing paired values cannot be
+attributed to an individual source from the retained table. Summaries recap the
+latest ten completed searches/analyses from this session with their settings.
+
+Notebook cells 6, 8, 15, and 18 contain the router, calculations, UI/state handling,
+and tests respectively. Run `python -m unittest -v test_app.ChatAnalysisTests` for
+numerical/dispatch checks. The existing Inspect search benchmark still tests the
+search-only planner; it does not measure the new chat router's live analysis quality.
+
+
+## LROC imagery overlay
+
+The map displays the LROC WAC_GLOBAL 100 m/pixel source mosaic above the scientific
+surface preview, with candidate markers above both. Tiles stream directly from
+LROC's public WMS mirror (`https://wms1.im-ldi.com/`, `luna_wac_global`); imagery
+availability depends on that service. Reduce **LROC imagery opacity** or disable
+its entry in the map layer menu to reveal the scientific preview. The map uses a
+longitude/latitude EPSG:4326 display grid supported by the service; Earth distance
+tools remain disabled. Zooms beyond tile level 8 enlarge the existing tiles rather
+than implying finer source detail. Imagery does not alter clustering, rankings,
+coverage calculations, or the 2-degree scientific sampling grid.
+
+Source: https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_GLOBAL
+
+
+The map initially fits the full survey footprint (west -180, east 180, south -50,
+north 50), including after resizing/fullscreen. Reducing the search bounds draws
+an orange dashed rectangle above the rasters and filters candidates, while both
+raster layers retain their full footprint. LROC tiles are explicitly clipped at
+the footprint boundary, including tiles that straddle +/-50 degrees. Scientific
+color scales use the full survey samples so changing search bounds does not
+recolor the surrounding map. Manual map zoom and pan remain available.

@@ -109,11 +109,13 @@ if page == 'Explore':
                 except ValueError as error:
                     st.error(str(error))
     
-    # Place question controls/history in the left column and the map/table
-    # in the right column; all views share the current session plan.
-    left,right=st.columns([.85,1.65],gap='large')
-    with left:
-        st.subheader('01 / Ask & refine')
+    # Reserve full-width sections in display order: map/results, then chat.
+    # Process chat first so a submitted search updates the map in this same run;
+    # Streamlit containers keep their reserved visual order regardless of fill order.
+    map_section=st.container()
+    chat_section=st.container()
+    with chat_section:
+        st.subheader('02 / Ask & refine')
         st.caption('Try “highest TiO2”, “highest solar wind exposure”, then “top 5”. Or ask: compare candidates 1 and 3; explain the ranking; test ranking sensitivity; explain terrain groups; compare regions; report coverage; summarize this session.')
         with st.form('question',clear_on_submit=True):
             question=st.text_area('Prospecting question',placeholder='Find the best spots',height=105)
@@ -176,9 +178,9 @@ if page == 'Explore':
     
     # Recompute the shortlist from current constraints and define summary metrics
     # and the selected display field (TiO2, OMAT, cluster ID, or modeled exposure).
-    with right:
+    with map_section:
         result=rank_sites(active_data,st.session_state.plan)
-        st.subheader('02 / Survey the candidates')
+        st.subheader('01 / Survey the candidates')
         a,b,c=st.columns(3)
         a.metric('Shortlisted',len(result))
         b.metric('Top TiO₂',f'{result.tio2.max():.2f} wt%' if len(result) else '—')
