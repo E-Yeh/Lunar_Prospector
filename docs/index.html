@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="MoonScout: an interactive lunar prospecting workspace that turns remote-sensing data into an explainable shortlist for further investigation.">
+  <meta name="theme-color" content="#0b141c">
+  <title>MoonScout — Find your next lunar lead</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <a class="brand" href="#top"><span class="moon-mark" aria-hidden="true"></span>MoonScout<span class="brand-tag">PROJECT / 530</span></a>
+  <nav aria-label="Sections"><a href="#problem">01 Problem</a><a href="#system">02 System</a><a href="#demo">03 Demo</a><a href="#next">04 Next steps</a></nav>
+  <a class="header-link" href="https://github.com/E-Yeh/Lunar_Prospector" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+</header>
+<main id="main">
+  <section class="hero wrap" id="top">
+    <div class="hero-copy"><p class="eyebrow"><span class="status-dot"></span> LUNAR RESOURCE EXPLORATION</p>
+      <h1>Find your next<br><em>lunar lead.</em></h1>
+      <p class="intro">From a question about the Moon to a shortlist worth investigating.</p>
+      <p class="hero-description">MoonScout brings lunar datasets, machine learning, and natural-language exploration into one prospecting workspace.</p>
+      <div class="actions"><a class="button primary" href="#demo">Explore the demo <span>↗</span></a><a class="button secondary" href="#problem">The project story ↓</a></div>
+    </div>
+    <div class="orbital" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="globe"></div><span class="cross cross-one">+</span><span class="cross cross-two">+</span><span class="orbital-label label-top">TiO₂ / OPTICAL MATURITY</span><span class="orbital-label label-bottom">MODELED SOLAR-WIND EXPOSURE</span><div class="coordinate">SURVEY WINDOW<br><strong>50°S — 50°N</strong><br>2° sampling grid</div></div>
+    <div class="hero-bottom"><span>PROTOTYPE / EXPLORATORY ANALYSIS</span><span>Questions → evidence → candidates</span><span>01 — 04 ↓</span></div>
+  </section>
+
+  <div class="runbar"><div class="wrap runbar-inner"><span><strong>Demo route</strong> <span class="muted">/ presentation pacing</span></span><label for="pacing" class="sr-only">Presentation length</label><select id="pacing"><option value="240">4:00 total</option><option value="270">4:30 original outline</option></select><div class="pace-stops"><a href="#problem">Problem <b data-time="problem">0:45</b></a><a href="#system">System <b data-time="system">0:45</b></a><a href="#demo">Demo <b>2:00</b></a><a href="#next">Next <b>0:30</b></a></div></div></div>
+
+  <section class="section wrap" id="problem">
+    <div class="section-heading"><p class="eyebrow">01 / THE PROBLEM</p><span class="time-chip" data-duration="problem">45 SEC</span></div>
+    <h2>Where should exploration<br>teams look first?</h2>
+    <p class="section-lead">Analysts exploring potential lunar helium-3 resources need to compare multiple indicators across large, specialized datasets before choosing regions for closer study.</p>
+    <div class="three-grid problem-grid">
+      <article><span class="small-label">WHO</span><h3>Exploration analysts</h3><p>People responsible for early exploratory analysis at companies interested in lunar helium-3 mining.</p></article>
+      <article><span class="small-label">WHEN &amp; WHY</span><h3>Before detailed investigation</h3><p>They need to narrow a broad search area, compare titanium abundance, surface maturity, and modeled exposure, and understand why a candidate stands out.</p></article>
+      <article><span class="small-label">A SUCCESSFUL INTERACTION</span><h3>A defensible shortlist</h3><p>Set a region, ask a question, and leave with mapped candidates, supporting values, and an explanation of the ranking to guide follow-up work.</p></article>
+    </div>
+    <div class="scope-note"><span>PROJECT SCOPE</span><p>These indicators support prospecting. MoonScout does not measure helium-3 concentrations, establish mining viability, or evaluate landing safety.</p></div>
+    <details class="speaker-notes"><summary>Presenter cue</summary><p>“My target users are analysts doing exploratory work for companies interested in lunar helium-3. Their task is to decide where to investigate next. MoonScout lets them compare relevant indicators, refine a region, and turn the results into an explainable shortlist.”</p></details>
+  </section>
+
+  <section class="system-band" id="system"><div class="section wrap">
+    <div class="section-heading"><p class="eyebrow">02 / THE SYSTEM</p><span class="time-chip" data-duration="system">45 SEC</span></div>
+    <h2>A question in.<br>Evidence behind every result.</h2>
+    <p class="section-lead">Language models interpret intent. Python performs the analysis. K-means groups samples with similar characteristics.</p>
+    <figure class="diagram"><a href="assets/system-diagram.png" target="_blank" rel="noopener noreferrer" aria-label="Open original system diagram full size"><img src="assets/system-diagram.png" width="966" height="577" alt="Concept diagram: a text query enters a website with controls and a lunar map. The website connects to an AI agent that compares locations using lunar datasets, which also connect to a K-means model for grouping factors."></a><figcaption>Original concept diagram <span>Click to view full size ↗</span></figcaption></figure>
+    <div class="three-grid system-grid">
+      <article><span class="step">01</span><h3>Interpret &amp; validate</h3><p>Gemini routes a question to a supported search or analysis. Local validation checks parameters and requests clarification when needed.</p></article>
+      <article><span class="step">02</span><h3>Group &amp; compare</h3><p>Python uses LROC TiO₂, Kaguya optical maturity, and modeled solar-wind exposure. K-means fits six groups using standardized inputs.</p></article>
+      <article><span class="step">03</span><h3>Explain &amp; refine</h3><p>The app maps and ranks candidates, reports supporting values, and lets the user compare results, refine constraints, and export a shortlist.</p></article>
+    </div>
+    <p class="caption">Implementation note: the diagram’s “NASA Lunar Datasets” is a conceptual label. The app uses LROC and USGS-distributed JAXA/SELENE products; solar-wind exposure is modeled. Clustering describes similarity; a separate heuristic ranks candidates.</p>
+    <details class="speaker-notes"><summary>Presenter cue</summary><p>“The agent translates the question into a supported operation. The measurements stay in Python, where we filter, compare, and rank samples. K-means groups similar terrain samples. The interface brings those pieces together so users can see both the result and the evidence behind it.”</p></details>
+  </div></section>
+
+  <section class="section wrap" id="demo">
+    <div class="section-heading"><p class="eyebrow">03 / LIVE DEMO</p><span class="time-chip">2 MIN</span></div>
+    <div class="split-heading"><div><h2>Ask. Compare. Investigate.</h2><p class="section-lead">Follow one prospecting question from input to a mapped shortlist.</p></div><a class="button primary" href="https://moonscout.streamlit.app/" target="_blank" rel="noopener noreferrer">Open app ↗</a></div>
+    <ol class="demo-route"><li><b>01 / Search</b><code>highest TiO2</code></li><li><b>02 / Narrow</b><code>top 5</code></li><li><b>03 / Explain</b><code>compare candidates 1 and 3</code></li><li><b>04 / Inspect</b><span>Read values, map &amp; ranking limits</span></li></ol>
+    <div class="app-shell"><div class="app-toolbar"><span><i class="status-dot"></i> MoonScout / interactive workspace</span><button id="reload-app" type="button">Reload app ↻</button></div><iframe id="app-frame" title="MoonScout live Streamlit application" src="https://moonscout.streamlit.app/?embed=true" loading="lazy" allow="fullscreen" allowfullscreen></iframe></div>
+    <p class="caption">Allow the app time to wake up and load its datasets. If the embedded view is unavailable, <a href="https://moonscout.streamlit.app/" target="_blank" rel="noopener noreferrer">open MoonScout in a new tab</a>. Questions run only when submitted in the app.</p>
+    <div class="demo-extras"><article class="video-card"><div><p class="eyebrow">WALKTHROUGH VIDEO / DECEMBER 2</p><h3 id="video-title">Watch MoonScout in action</h3><p id="video-description">The December 2 project demonstration.</p><video id="walkthrough-video" controls playsinline preload="metadata" aria-label="MoonScout December 2 demo recording"><source src="assets/moonscout-demo-dec-2.mp4" type="video/mp4">Your browser does not support embedded video. <a href="assets/moonscout-demo-dec-2.mp4">Open the demo recording</a>.</video><a id="video-link" class="text-link" href="assets/moonscout-demo-dec-2.mp4" target="_blank" rel="noopener noreferrer">Open recording in a new tab ↗</a></div></article><article class="boundary-card"><p class="eyebrow">OPTIONAL SCOPE CHECK</p><h3>What can’t it answer?</h3><p>Try asking for an exact helium-3 concentration. Explain why the available indicators cannot establish that measurement.</p><p class="caption">Demonstration prompt, not a reported benchmark result.</p></article></div>
+    <details class="speaker-notes"><summary>Presenter cue / two-minute sequence</summary><p><strong>0:00–0:30:</strong> Show the region controls and submit “highest TiO2.” <strong>0:30–1:00:</strong> Submit “top 5” and point out the markers and candidate values. <strong>1:00–1:40:</strong> Compare candidates 1 and 3 and explain what supports the comparison. <strong>1:40–2:00:</strong> Show the export and state the helium-3 limitation. Keep the app loaded before presenting.</p></details>
+  </section>
+
+  <section class="next-band" id="next"><div class="section wrap">
+    <div class="section-heading"><p class="eyebrow">04 / NEXT STEPS</p><span class="time-chip">30 SEC</span></div>
+    <h2>From working prototype<br>to a stronger final.</h2><p class="section-lead">Priorities for the December 9 submission.</p>
+    <div class="three-grid next-grid"><article><span class="step">01 / EXPERIENCE</span><h3>Refine the interface</h3><p>Use peer and instructor feedback to improve clarity, controls, and the path from a question to a useful result.</p></article><article><span class="step">02 / EVALUATION</span><h3>Expand &amp; report testing</h3><p>Add benchmark and red-team cases. Report results, a baseline, failure modes, and what changes as a result.</p></article><article><span class="step">03 / PORTFOLIO</span><h3>Complete the project story</h3><p>Document feedback and design responses, refine the case study, and verify links and reproduction instructions.</p></article></div>
+    <details class="speaker-notes"><summary>Presenter cue</summary><p>“Going into the final, I’m focusing on the interface, broader benchmark and red-team coverage, and a complete portfolio. I’ll connect feedback to specific design changes and make the results and limitations easy to inspect.”</p></details>
+  </div></section>
+
+  <section class="wrap evidence-section" id="evidence"><details class="evidence"><summary><span><span class="eyebrow">BEYOND THE FOUR-MINUTE DEMO</span><strong>Methods, evaluation &amp; final evidence</strong></span><span class="expand-label">Expand +</span></summary><div class="evidence-body">
+    <div class="two-grid"><article><h3>Data &amp; design decisions</h3><p>Nearest-pixel samples on a common 2° grid span 50°S–50°N. Missing measurements are excluded. The coarse overview supports regional comparison.</p><p>K-means uses standardized TiO₂, OMAT, and modeled exposure (six groups, seed 530). Balanced ranking separately weights TiO₂ percentile at 65% and inverse-OMAT percentile at 35%.</p><ul><li><a href="https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2" target="_blank" rel="noopener noreferrer">LROC WAC titanium abundance ↗</a></li><li><a href="https://astrogeology.usgs.gov/search/map/kaguya_lunar_multiband_imager_mi_derived_optical_maturity_omat_50n50s_512ppd_59mpp" target="_blank" rel="noopener noreferrer">Kaguya MI optical maturity (4 ppd overview used) ↗</a></li><li><a href="https://doi.org/10.3390/rs12203350" target="_blank" rel="noopener noreferrer">Source for the adapted exposure model ↗</a></li></ul></article>
+    <article><h3>Published tests &amp; evaluation plan</h3><p>The published test suite covers Gemini request handling, invalid responses, source loading, the exposure model, terrain clustering, and chat analyses such as candidate comparisons and ranking sensitivity.</p><p>These implementation checks do not establish live model accuracy. Benchmark results, a baseline, and red-team findings remain evidence to add for the final.</p><a class="text-link" href="https://github.com/E-Yeh/Lunar_Prospector/blob/f1313c18567e617a78d784dd47cf252c9d5c741c/test_app.py" target="_blank" rel="noopener noreferrer">Published test suite ↗</a></article></div>
+    <div class="source-reference"><p class="eyebrow">GITHUB SOURCE OF RECORD</p><h3>The version behind this story</h3><p>Implementation descriptions were checked against GitHub <code>main</code> on December 2, 2026, at <a href="https://github.com/E-Yeh/Lunar_Prospector/commit/f1313c18567e617a78d784dd47cf252c9d5c741c" target="_blank" rel="noopener noreferrer">commit f1313c1</a>. The file references below preserve that version; <a href="https://github.com/E-Yeh/Lunar_Prospector/tree/main" target="_blank" rel="noopener noreferrer">browse current main</a> for subsequent updates.</p><ul class="source-files">
+      <li><a href="https://github.com/E-Yeh/Lunar_Prospector/blob/f1313c18567e617a78d784dd47cf252c9d5c741c/MoonScout.ipynb" target="_blank" rel="noopener noreferrer">MoonScout.ipynb ↗</a><span>Canonical notebook / application source</span></li>
+      <li><a href="https://github.com/E-Yeh/Lunar_Prospector/blob/f1313c18567e617a78d784dd47cf252c9d5c741c/app.py" target="_blank" rel="noopener noreferrer">app.py ↗</a><span>Streamlit interface, map, chat, and exports</span></li>
+      <li><a href="https://github.com/E-Yeh/Lunar_Prospector/blob/f1313c18567e617a78d784dd47cf252c9d5c741c/core.py" target="_blank" rel="noopener noreferrer">core.py ↗</a><span>Gemini routing, validation, K-means, and ranking</span></li>
+      <li><a href="https://github.com/E-Yeh/Lunar_Prospector/blob/f1313c18567e617a78d784dd47cf252c9d5c741c/rasters.py" target="_blank" rel="noopener noreferrer">rasters.py ↗</a><span>Scientific raster loading, sampling, and provenance</span></li>
+      <li><a href="https://github.com/E-Yeh/Lunar_Prospector/blob/f1313c18567e617a78d784dd47cf252c9d5c741c/test_app.py" target="_blank" rel="noopener noreferrer">test_app.py ↗</a><span>Published implementation checks</span></li>
+      <li><a href="https://github.com/E-Yeh/Lunar_Prospector/blob/f1313c18567e617a78d784dd47cf252c9d5c741c/README.md" target="_blank" rel="noopener noreferrer">README.md ↗</a><span>Methods, setup, assumptions, and limitations</span></li>
+      <li><a href="https://github.com/E-Yeh/Lunar_Prospector/blob/f1313c18567e617a78d784dd47cf252c9d5c741c/requirements.txt" target="_blank" rel="noopener noreferrer">requirements.txt ↗</a><span>Application dependencies</span></li>
+      <li><a href="https://github.com/E-Yeh/Lunar_Prospector/blob/f1313c18567e617a78d784dd47cf252c9d5c741c/run_notebooks.py" target="_blank" rel="noopener noreferrer">run_notebooks.py ↗</a><span>Notebook export and launch workflow</span></li>
+    </ul></div>
+    <div class="pending"><span class="placeholder-label">TO COMPLETE FOR FINAL</span><h3>Results &amp; lessons learned</h3><p>Add the evaluated version, baseline, scored and unscored counts, category results, representative failures, and what the evidence led you to change. No performance score is claimed here.</p></div>
+    <div class="pending"><span class="placeholder-label">TO COMPLETE AFTER FEEDBACK</span><h3>Feedback → decision → outcome</h3><p>Add one concrete peer or instructor observation, the design change made in response, and evidence that the change helped.</p></div>
+    <div class="resource-row"><a href="https://github.com/E-Yeh/Lunar_Prospector" target="_blank" rel="noopener noreferrer">Source repository ↗</a><a href="https://github.com/E-Yeh/Lunar_Prospector/blob/main/MoonScout.ipynb" target="_blank" rel="noopener noreferrer">Source notebook ↗</a><a href="https://github.com/E-Yeh/Lunar_Prospector#run" target="_blank" rel="noopener noreferrer">Run &amp; configuration instructions ↗</a></div>
+  </div></details></section>
+</main>
+<footer class="wrap"><a class="brand" href="#top"><span class="moon-mark" aria-hidden="true"></span>MoonScout</a><p>Lunar prospecting / an exploratory prototype</p><a href="#top">Back to orbit ↑</a></footer>
+</body>
+</html>
