@@ -12,7 +12,7 @@ import leafmap.foliumap as leafmap
 import folium
 # Altair (bundled with Streamlit) displays the clustering inputs.
 import altair as alt
-from core import DEFAULT, fit_terrain, plan_query, rank_sites, explain, GEMINI_API_KEY, GEMINI_MODEL, EXPOSURE_MODEL, TERRAIN_FEATURE_LABEL, TERRAIN_GROUPS
+from core import DEFAULT, fit_terrain, plan_chat, execute_analysis, rank_sites, explain, GEMINI_API_KEY, GEMINI_MODEL, EXPOSURE_MODEL, TERRAIN_FEATURE_LABEL, TERRAIN_GROUPS
 from rasters import load_sources, SOURCE_PAGES
 
 # Configure the browser page and inject the interface's compact visual styling.
@@ -20,9 +20,9 @@ st.set_page_config(page_title='MoonScout | Lunar prospecting', page_icon='🌘',
 st.markdown('''<style>.block-container{padding-top:2rem}h1{letter-spacing:-1.8px} div[data-testid="stMetric"]{background:#151e2d;padding:12px;border-radius:12px} div[data-testid="stMetricValue"]{font-size:1.4rem} .eyebrow{color:#76e0c5;letter-spacing:3px;font-size:12px}</style>''',unsafe_allow_html=True)
 
 # Reset stale fitted tables and conversation labels when the policy changes.
-if st.session_state.get('data_policy_version') != 8:
+if st.session_state.get('data_policy_version') != 9:
     st.session_state.clear()
-    st.session_state.update(data_policy_version=8, data=None, silhouette=None, provenance=[], plan=dict(DEFAULT), history=[])
+    st.session_state.update(data_policy_version=9, data=None, silhouette=None, provenance=[], plan=dict(DEFAULT), history=[], analyses=[], pending_request=None, previous_plan=None)
 
 # Read server configuration without displaying or storing credentials in chat.
 # Streamlit secrets take precedence over environment variables and code defaults.
@@ -100,7 +100,10 @@ if page == 'Explore':
             if st.form_submit_button('Apply constraints'):
                 from core import validate_plan
                 try:
-                    st.session_state.plan=validate_plan(values)
+                    validated=validate_plan(values)
+                    st.session_state.previous_plan=dict(st.session_state.plan)
+                    st.session_state.pending_request=None
+                    st.session_state.plan=validated
                     st.rerun()
                 except ValueError as error:
                     st.error(str(error))
@@ -110,21 +113,39 @@ if page == 'Explore':
     left,right=st.columns([.85,1.65],gap='large')
     with left:
         st.subheader('01 / Ask & refine')
-        st.caption('Try “highest TiO2”, “highest solar wind exposure”, then “top 5”. Follow-ups retain the current region and filters.')
+        st.caption('Try “highest TiO2”, “highest solar wind exposure”, then “top 5”. Or ask: compare candidates 1 and 3; explain the ranking; test ranking sensitivity; explain terrain groups; compare regions; report coverage; summarize this session.')
         with st.form('question',clear_on_submit=True):
             question=st.text_area('Prospecting question',placeholder='Find the best spots',height=105)
-            run=st.form_submit_button('Find candidates',type='primary', disabled=not api_key)
+            run=st.form_submit_button('Ask MoonScout',type='primary', disabled=not api_key)
         
         # On submission, parse and validate the question, rank real samples, and
         # create a grounded summary before committing the new plan and conversation.
         if run:
             try:
-                with st.spinner('Plan → validate → retrieve → rank → explain'):
-                    new_plan=plan_query(question,st.session_state.plan,api_key=api_key,model=model)
-                    results=rank_sites(active_data,new_plan)
-                    response=explain(results,new_plan)
-                st.session_state.plan=new_plan
-                st.session_state.history.append((question,response,f'Gemini · {model}'))
+                with st.spinner('Interpret → clarify or analyze → report evidence'):
+                    # The router sees only identifiers and bounded state. Calculations
+                    # and evidence stay in Python; previous prose is not a tool input.
+                    visible=rank_sites(active_data,st.session_state.plan)
+                    context={'shortlist': [{'rank':i+1,'site_id':row.site_id} for i,(_,row) in enumerate(visible.iterrows())],
+                             'groups':sorted(active_data.cluster.unique().tolist()),
+                             'previous_plan':st.session_state.previous_plan,
+                             'pending_request':st.session_state.pending_request}
+                    request=plan_chat(question,st.session_state.plan,context,api_key=api_key,model=model)
+                    outcome=execute_analysis(request,active_data,st.session_state.plan,st.session_state.analyses)
+                if outcome['action']=='clarify':
+                    # Keep the original request and clarification so a short reply
+                    # like "1 and 3" can resolve it without modifying the shortlist.
+                    pending=st.session_state.pending_request
+                    original=pending['original'] if pending else question
+                    st.session_state.pending_request={'original':original,'question':outcome['text'],'latest_reply':question}
+                else:
+                    st.session_state.pending_request=None
+                    if outcome['action']=='search':
+                        st.session_state.previous_plan=dict(st.session_state.plan)
+                        st.session_state.plan=outcome['plan']
+                    # Record exact parameters and evidence for reproducible recaps.
+                    st.session_state.analyses.append(dict(outcome,request=request))
+                st.session_state.history.append((question,outcome['text'],f'Gemini routing · Python analysis · {model}'))
             except Exception as error:
                 st.error(f'Query stopped; previous results retained. {error}')
         
@@ -134,13 +155,22 @@ if page == 'Explore':
             with st.chat_message('assistant'):
                 st.write(response)
                 st.caption(engine)
+        if st.session_state.pending_request:
+            st.caption('Awaiting clarification; the search settings and results are unchanged.')
+            if st.button('Cancel clarification'):
+                st.session_state.pending_request=None
+                st.rerun()
         if st.button('Clear conversation'):
+            # Clear evidence and pending intent together so summaries cannot expose
+            # analyses from a conversation the user has explicitly cleared.
+            st.session_state.analyses=[]
+            st.session_state.pending_request=None
             st.session_state.history=[]
             st.rerun()
         
         # Expose the processing steps and exact current plan for inspection.
         with st.expander('Workflow trace'):
-            st.write('1. Parse request into a constrained plan.\n2. Validate bounds and available fields.\n3. Retrieve matching samples.\n4. Rank by proxies and attach fitted terrain groups.\n5. Explain using exact retrieved values.')
+            st.write('1. Route to a supported search or analysis.\n2. Validate parameters; clarify missing selections.\n3. Calculate from the fitted source samples.\n4. Report numeric evidence and limitations.\n5. Retain settings unless explicitly searching.')
             st.json(st.session_state.plan)
     
     # Recompute the shortlist from current constraints and define summary metrics
@@ -297,4 +327,4 @@ else:
     st.caption('OMAT uses the publisher-provided 4 ppd scientific overview of the linked 512 ppd product. The map samples every 2 degrees and cannot identify local maxima at full raster resolution. Credit: JAXA/SELENE; Lemelin et al. (2016).')
     st.markdown('### Sources & setup')
     st.markdown('- [LROC WAC TiO₂ product and calibration](https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2)\n- [USGS Kaguya OMAT product](https://astrogeology.usgs.gov/search/map/kaguya_lunar_multiband_imager_mi_derived_optical_maturity_omat_50n50s_512ppd_59mpp)\n- [Leafmap Streamlit integration](https://leafmap.org/foliumap/)\n- [Gemini generateContent API](https://ai.google.dev/api/generate-content)')
-    st.info('Questions use the Gemini generateContent API; there is no offline parser. The question and current plan are sent to Gemini. Ranking and result summaries use deterministic code and real raster samples. Live-model evaluation and real-product calibration validation remain follow-up work.')
+    st.info('Questions use the Gemini generateContent API; there is no offline parser. The question and current plan are sent to Gemini. Candidate comparisons, ranking explanations and sensitivity, terrain profiles, region comparisons, coverage reports, and session recaps use deterministic code and real raster samples. Live-model evaluation and real-product calibration validation remain follow-up work.')

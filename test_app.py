@@ -203,15 +203,15 @@ class AutomaticSourceTests(unittest.TestCase):
         at.run()
         self.assertEqual(len(at.toggle), 0)
         at.text_area[0].set_value('highest TiO2')
-        [b for b in at.button if b.label=='Find candidates'][0].click()
-        with patch('core.requests.post', return_value=api_response(dict(DEFAULT, priority='tio2'))):
+        [b for b in at.button if b.label=='Ask MoonScout'][0].click()
+        with patch('core.requests.post', return_value=chat_api_response(dict(DEFAULT, priority='tio2'))):
             at.run()
         self.assertFalse(at.exception)
         self.assertEqual(at.session_state['plan']['priority'],'tio2')
         # Exercise modeled exposure end-to-end using the real loaded samples.
         at.text_area[0].set_value('highest solar wind exposure')
-        [b for b in at.button if b.label=='Find candidates'][0].click()
-        with patch('core.requests.post', return_value=api_response(dict(DEFAULT, priority='exposure'))):
+        [b for b in at.button if b.label=='Ask MoonScout'][0].click()
+        with patch('core.requests.post', return_value=chat_api_response(dict(DEFAULT, priority='exposure'))):
             at.run()
         [s for s in at.selectbox if s.label=='Surface layer'][0].set_value('Modeled solar-wind exposure').run()
         self.assertFalse(at.exception)
@@ -224,12 +224,37 @@ class AutomaticSourceTests(unittest.TestCase):
         previous = dict(at.session_state['plan'])
         history = list(at.session_state['history'])
         at.text_area[0].set_value('top 5')
-        [b for b in at.button if b.label=='Find candidates'][0].click()
+        [b for b in at.button if b.label=='Ask MoonScout'][0].click()
         with patch('core.requests.post', side_effect=requests.Timeout()):
             at.run()
         self.assertEqual(at.session_state['plan'], previous)
         self.assertEqual(at.session_state['history'], history)
         self.assertTrue(any('previous results retained' in e.value for e in at.error))
+        # Clarification preserves settings; a short reply carries pending intent.
+        at.text_area[0].set_value('Compare some candidates')
+        [b for b in at.button if b.label=='Ask MoonScout'][0].click()
+        with patch('core.requests.post',return_value=chat_api_response(previous,action='compare_candidates')):
+            at.run()
+        self.assertIsNotNone(at.session_state['pending_request'])
+        self.assertEqual(at.session_state['plan'],previous)
+        at.text_area[0].set_value('1 and 2')
+        [b for b in at.button if b.label=='Ask MoonScout'][0].click()
+        with patch('core.requests.post',return_value=chat_api_response(previous,action='compare_candidates',ranks=[1,2])) as post:
+            at.run()
+        self.assertIn('Compare some candidates',post.call_args.kwargs['json']['systemInstruction']['parts'][0]['text'])
+        self.assertIsNone(at.session_state['pending_request'])
+        # Protocol fixtures select actions; Python uses real cached source samples.
+        for action,parameters in [('explain_ranking',{}),('sensitivity',{}),('explain_terrain',{}),
+                                  ('compare_regions',{'regions':[dict(previous,east=0.),dict(previous,west=0.)]}),
+                                  ('coverage',{}),('summarize',{})]:
+            at.text_area[0].set_value(action)
+            [b for b in at.button if b.label=='Ask MoonScout'][0].click()
+            with patch('core.requests.post',return_value=chat_api_response(previous,action=action,**parameters)):
+                at.run()
+            self.assertFalse(at.exception)
+            self.assertEqual(at.session_state['plan'],previous)
+            self.assertEqual(at.session_state['analyses'][-1]['action'],action)
+        self.assertIn('recorded results',at.session_state['history'][-1][1])
         # Verify the categorical map and Methods page use the same three-input
         # fit, with each loaded sample accounted for in the group profiles.
         from core import TERRAIN_FEATURES, TERRAIN_GROUPS
@@ -359,6 +384,99 @@ class TerrainClusteringTests(unittest.TestCase):
         # This label-only numerical fixture checks the undefined metric case.
         from core import sampled_silhouette
         self.assertIsNone(sampled_silhouette(np.zeros((3,3)),[0,0,0],np.arange(3)))
+
+
+
+def chat_request(action='search', plan=None, **parameters):
+    """Create an explicit routing fixture; no model-generated scientific data is used."""
+    value=dict(action=action,plan=dict(plan or DEFAULT),site_ids=[],ranks=[],groups=[],regions=[],weights=[],clarification='')
+    value.update(parameters)
+    return value
+
+
+def chat_api_response(plan=None, **parameters):
+    """Wrap a routing fixture in Gemini's native response protocol for UI tests."""
+    request=chat_request(plan=plan,**parameters)
+    return SimpleNamespace(status_code=200,json=lambda: {'candidates':[
+        {'finishReason':'STOP','content':{'parts':[{'text':json.dumps(request)}]}}]})
+
+
+class ChatAnalysisTests(unittest.TestCase):
+    """Test analysis math and state contracts on deliberately small numerical fixtures."""
+    def setUp(self):
+        # These values are test inputs for arithmetic, never a replacement app dataset.
+        import pandas as pd
+        self.data=pd.DataFrame({'site_id':['A','B','C','D'], 'latitude':[-1.,-1.,1.,1.],
+            'longitude':[-1.,1.,-1.,1.], 'tio2':[4.,8.,6.,2.], 'omat':[.1,.4,.2,.3],
+            'solar_wind_exposure':[.2,.8,.4,.6], 'cluster':['0','1','0','1'],
+            'terrain_model':['K-means']*4,'terrain_features':['test']*4,'clustering_space':['test']*4})
+        self.data['score']=100*(.65*self.data.tio2.rank(pct=True)+.35*(-self.data.omat).rank(pct=True))
+        self.data.attrs={'grid_longitudes':[-1.,1.],'grid_latitudes':[-1.,1.]}
+        self.plan=dict(DEFAULT,west=-2.,east=2.,south=-2.,north=2.,top_n=2)
+
+    def run_analysis(self,action,**parameters):
+        """Exercise the real dispatcher with valid structured parameters."""
+        from core import execute_analysis
+        return execute_analysis(chat_request(action,self.plan,**parameters),self.data,self.plan)
+
+    def test_comparison_and_clarification(self):
+        """Resolve visible ordinal ranks, and never silently substitute unknown sites."""
+        result=self.run_analysis('compare_candidates',ranks=[1,2])
+        self.assertIn('B',result['text']); self.assertIn('C',result['text'])
+        self.assertEqual(result['plan'],self.plan)
+        self.assertEqual(self.run_analysis('compare_candidates')['action'],'clarify')
+        self.assertEqual(self.run_analysis('compare_candidates',site_ids=['X','Y'])['action'],'clarify')
+        self.assertEqual(self.run_analysis('compare_candidates',ranks=[1,3])['action'],'clarify')
+
+    def test_ranking_contributions_and_sensitivity(self):
+        """Check hand-calculated contributions and opposite-weight winners; preserve data."""
+        before=self.data.copy(deep=True)
+        result=self.run_analysis('explain_ranking',site_ids=['B'])
+        self.assertIn('65.000',result['text']); self.assertIn('8.750',result['text'])
+        self.assertIn('73.750',result['text'])
+        report=self.run_analysis('sensitivity',weights=[0.,1.])
+        self.assertIn('| 0.000 | 1.000 | A |',report['text'])
+        self.assertIn('| 1.000 | 0.000 | B |',report['text'])
+        self.assertTrue(before.equals(self.data)); self.assertEqual(report['plan'],self.plan)
+
+    def test_terrain_regions_and_coverage(self):
+        """Compute medians from full regions and distinguish missing pairs from exclusions."""
+        report=self.run_analysis('explain_terrain',groups=['0'])
+        self.assertIn('5.000',report['text']); self.assertIn('0.150',report['text'])
+        left=dict(self.plan,east=0.); right=dict(self.plan,west=0.)
+        report=self.run_analysis('compare_regions',regions=[left,right])
+        self.assertIn('Region 1:',report['text']); self.assertIn('Region 2:',report['text'])
+        self.assertEqual(self.run_analysis('compare_regions')['action'],'clarify')
+        self.data=self.data.iloc[:3].copy(); self.plan['minimum_tio2']=5.
+        report=self.run_analysis('coverage')
+        self.assertIn('3 valid paired samples / 4 scheduled',report['text'])
+        self.assertIn('1 centers lack',report['text'])
+        self.assertIn('1 valid samples are excluded',report['text'])
+
+    def test_summary_and_parameter_validation(self):
+        """Recaps use recorded evidence, while invalid numeric or ignored parameters fail."""
+        from core import execute_analysis,validate_chat_request
+        report=self.run_analysis('coverage')
+        summary=execute_analysis(chat_request('summarize',self.plan),self.data,self.plan,[report])
+        self.assertIn(report['text'],summary['text'])
+        for request in [chat_request('sensitivity',self.plan,weights=[float('nan')]),
+                        chat_request('coverage',self.plan,ranks=[1]),
+                        chat_request('compare_candidates',self.plan,ranks=[True])]:
+            with self.assertRaises(ValueError): validate_chat_request(request)
+        altered=chat_request('coverage',dict(self.plan,top_n=5))
+        self.assertEqual(execute_analysis(altered,self.data,self.plan)['action'],'clarify')
+
+    def test_router_protocol_and_clarification_context(self):
+        """The router uses the analysis schema and carries pending intent without executing it."""
+        from core import plan_chat,CHAT_SCHEMA
+        context={'pending_request':{'original':'compare candidates','question':'Which sites?'}}
+        response=chat_api_response(self.plan,action='compare_candidates',ranks=[1,2])
+        with patch('core.requests.post',return_value=response) as post:
+            result=plan_chat('1 and 2',self.plan,context,api_key='fixture')
+        body=post.call_args.kwargs['json']
+        self.assertEqual(body['generationConfig']['responseJsonSchema'],CHAT_SCHEMA)
+        self.assertIn('compare candidates',body['systemInstruction']['parts'][0]['text'])
+        self.assertEqual(result['ranks'],[1,2])
 
 
 # MoonScout.ipynb cell 19
