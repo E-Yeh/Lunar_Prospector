@@ -185,10 +185,13 @@ if page == 'Explore':
         st.caption(f'Terrain labels: K-means; features: {TERRAIN_FEATURE_LABEL}. Numbers/colors are local to each fit, not matching geological classes.')
         layer=st.selectbox('Surface layer',['TiO₂ abundance','Optical maturity','Terrain groups','Modeled solar-wind exposure'])
         
-        # Simple CRS maps lunar longitude/latitude directly; Earth distance tools are disabled.
+        imagery_opacity=st.slider('LROC imagery opacity',0.0,1.0,1.0,0.05,
+                                  help='Reduce opacity to see the selected scientific surface layer beneath the imagery.')
+        # EPSG:4326 supplies the degree-based tile grid supported by LROC WMS.
+        # It keeps longitude/latitude overlays aligned; do not use Earth distance tools.
         # Keep map navigation bounded by the same full survey footprint as the controls.
         m=leafmap.Map(max_bounds=True,min_lat=-50,max_lat=50,min_lon=-180,max_lon=180,
-                      max_bounds_viscosity=1.0,center=[0,0],zoom=1,tiles=None,crs='Simple',draw_control=False,
+                      max_bounds_viscosity=1.0,center=[0,0],zoom=1,tiles=None,crs='EPSG4326',draw_control=False,
                       measure_control=False,fullscreen_control=False,latlon_control=False,
                       search_control=False,scale_control=False)
         # Add exactly one fullscreen control explicitly. Leafmap forwards its flag
@@ -241,6 +244,24 @@ if page == 'Explore':
                 dx=(xs[1]-xs[0])/2; dy=abs(ys[1]-ys[0])/2
                 folium.raster_layers.ImageOverlay(grid,bounds=[[ys[-1]-dy,xs[0]-dx],[ys[0]+dy,xs[-1]+dx]],name=layer,origin='upper').add_to(m)
         
+        # Stream the publisher's WAC_GLOBAL 100 m/px mosaic as zoom-dependent
+        # tiles. This is visual context only: it does not change the 2-degree
+        # scientific samples, clustering, scores, or inferred data coverage.
+        # A dedicated pane fixes stacking even when layers are toggled: scientific
+        # image overlays use pane 400, imagery 450, and candidate markers 600.
+        folium.map.CustomPane('lroc_imagery',z_index=450,pointer_events=False).add_to(m)
+        folium.raster_layers.WmsTileLayer(
+            url='https://wms1.im-ldi.com/',layers='luna_wac_global',
+            name='LROC WAC global imagery (100 m/px source)',
+            fmt='image/png',version='1.1.1',transparent=True,
+            attr='LROC WAC / NASA / GSFC / Arizona State University',
+            overlay=True,control=True,show=True,opacity=imagery_opacity,
+            pane='lroc_imagery',bounds=[[-50,-180],[50,180]],no_wrap=True,
+            # At zoom 8 this degree grid requests about 83 m per pixel at the
+            # lunar equator, already finer than the source. Further zoom enlarges
+            # these tiles rather than implying additional measured detail.
+            max_native_zoom=8,max_zoom=24).add_to(m)
+
         # Add numbered shortlist markers with exact coordinates, proxy values,
         # and terrain labels, then frame the map using the selected bounds.
         for rank,row in enumerate(result.itertuples(),1):
@@ -256,7 +277,9 @@ if page == 'Explore':
         # never insert user questions or model-generated HTML into this iframe.
         m.add_layer_control()
         st.iframe(m.to_html(), height=410)
-        st.caption('Lunar longitude/latitude · sampled raster preview, not full-resolution imagery. Continuous layers: dark = low, gold = high. Terrain groups: mint 0 · gold 1 · violet 2 · pink 3 · blue 4 · yellow 5.')
+        st.caption('Lunar longitude/latitude · LROC WAC imagery is on top; use its opacity slider or the map layer menu to reveal the sampled scientific layer. Continuous layers: dark = low, gold = high. Terrain groups: mint 0 · gold 1 · violet 2 · pink 3 · blue 4 · yellow 5.')
+        st.caption('Imagery streams from the LROC WMS service and may load slowly or be unavailable. Its 100 m/px source resolution does not increase the resolution of the prospecting measurements.')
+        st.markdown('[LROC WAC_GLOBAL imagery source](https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_GLOBAL)')
         if field == 'solar_wind_exposure':
             st.caption('Modeled relative exposure: fixed 0–1 color scale; 1 = equatorial farside reference. Shielded orbit fraction f=0.20. No measured particle flux, terrain correction, or He-3 estimate.')
         elif len(region) and field!='cluster':
