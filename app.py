@@ -55,7 +55,8 @@ with st.sidebar:
         st.caption(f'{len(st.session_state.data):,} valid samples · {TERRAIN_GROUPS} terrain groups')
 
 # Display the shared title and approved-source description on both pages.
-st.title('Find your next lunar lead.')
+st.title('🌘 MoonScout: Lunar Helium 3 Prospecting Assistant.')
+st.subheader('BIG DISCLAIMER: Much of this was coded with assistance from Codex')
 st.caption('Compare titanium abundance, optical maturity, and modeled solar-wind exposure. Build a shortlist for further investigation.')
 st.caption('Remote-sensing layers: LROC WAC TiO₂ and USGS Kaguya MI OMAT. Solar-wind exposure is a geographic model.')
 
@@ -115,7 +116,7 @@ if page == 'Explore':
     map_section=st.container()
     chat_section=st.container()
     with chat_section:
-        st.subheader('02 / Ask & refine')
+        st.subheader('Ask MoonScout')
         st.caption('Try “highest TiO2”, “highest solar wind exposure”, then “top 5”. Or ask: compare candidates 1 and 3; explain the ranking; test ranking sensitivity; explain terrain groups; compare regions; report coverage; summarize this session.')
         with st.form('question',clear_on_submit=True):
             question=st.text_area('Prospecting question',placeholder='Find the best spots',height=105)
@@ -172,20 +173,17 @@ if page == 'Explore':
             st.rerun()
         
         # Expose the processing steps and exact current plan for inspection.
-        with st.expander('Workflow trace'):
-            st.write('1. Route to a supported search or analysis.\n2. Validate parameters; clarify missing selections.\n3. Calculate from the fitted source samples.\n4. Report numeric evidence and limitations.\n5. Retain settings unless explicitly searching.')
-            st.json(st.session_state.plan)
+        # Feature removed 
+        #with st.expander('Workflow trace'):
+            #st.write('1. Route to a supported search or analysis.\n2. Validate parameters; clarify missing selections.\n3. Calculate from the fitted source samples.\n4. Report numeric evidence and limitations.\n5. Retain settings unless explicitly searching.')
+            #st.json(st.session_state.plan)
     
     # Recompute the shortlist from current constraints and define summary metrics
     # and the selected display field (TiO2, OMAT, cluster ID, or modeled exposure).
     with map_section:
         result=rank_sites(active_data,st.session_state.plan)
-        st.subheader('01 / Survey the candidates')
-        a,b,c=st.columns(3)
-        a.metric('Shortlisted',len(result))
-        b.metric('Top TiO₂',f'{result.tio2.max():.2f} wt%' if len(result) else '—')
-        c.metric('Terrain groups',result.cluster.nunique())
-        st.caption(f'Terrain labels: K-means; features: {TERRAIN_FEATURE_LABEL}. Numbers/colors are local to each fit, not matching geological classes.')
+        st.subheader('Moon Map View')
+        st.caption(f"Terrain labels: K-means; features: {TERRAIN_FEATURE_LABEL}. Numbers/colors are local to each fit, not matching geological classes. The map does not cover the moon's poles (beyond ±50° latitude).")
         layer=st.selectbox('Surface layer',['TiO₂ abundance','Optical maturity','Terrain groups','Modeled solar-wind exposure'])
         
         imagery_opacity=st.slider('LROC imagery opacity',0.0,1.0,1.0,0.05,
