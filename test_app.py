@@ -265,6 +265,21 @@ class AutomaticSourceTests(unittest.TestCase):
         self.assertTrue({'clustering_space','terrain_model','terrain_features','kmeans_cluster'}.isdisjoint(at.dataframe[0].value.columns))
         [s for s in at.selectbox if s.label=='Surface layer'][0].set_value('Terrain groups').run()
         self.assertFalse(at.exception)
+        # Shrinking the search changes the border and candidates, not raster
+        # coverage or the initial map frame. Spy on real Folium constructors.
+        import folium
+        for label,value in [('West',-20.),('East',20.),('South',-10.),('North',10.)]:
+            [widget for widget in at.number_input if widget.label==label][0].set_value(value)
+        [button for button in at.button if button.label=='Apply constraints'][0].click()
+        original_fit=folium.Map.fit_bounds
+        with patch('folium.Map.fit_bounds',autospec=True,side_effect=original_fit) as fit, \
+             patch('folium.Rectangle',wraps=folium.Rectangle) as rectangle, \
+             patch('folium.raster_layers.ImageOverlay',wraps=folium.raster_layers.ImageOverlay) as overlay:
+            at.run()
+        self.assertFalse(at.exception)
+        self.assertEqual(fit.call_args.args[1],[[-50,-180],[50,180]])
+        self.assertEqual(rectangle.call_args.args[0],[[-10.,-20.],[10.,20.]])
+        self.assertEqual(overlay.call_args.kwargs['bounds'],[[-50.,-180.],[50.,180.]])
         at.sidebar.radio[0].set_value('Methods & project').run()
         self.assertFalse(at.exception)
         self.assertTrue(any(m.label=='K-means silhouette' for m in at.metric))
@@ -477,7 +492,6 @@ class ChatAnalysisTests(unittest.TestCase):
         self.assertEqual(body['generationConfig']['responseJsonSchema'],CHAT_SCHEMA)
         self.assertIn('compare candidates',body['systemInstruction']['parts'][0]['text'])
         self.assertEqual(result['ranks'],[1,2])
-
 
 # MoonScout.ipynb cell 19
 # export: test_app.py

@@ -10,6 +10,7 @@ import numpy as np
 import streamlit as st
 import leafmap.foliumap as leafmap
 import folium
+from branca.element import MacroElement, Template
 # Altair (bundled with Streamlit) displays the clustering inputs.
 import altair as alt
 from core import DEFAULT, fit_terrain, plan_chat, execute_analysis, rank_sites, explain, GEMINI_API_KEY, GEMINI_MODEL, EXPOSURE_MODEL, TERRAIN_FEATURE_LABEL, TERRAIN_GROUPS
@@ -191,7 +192,7 @@ if page == 'Explore':
         # It keeps longitude/latitude overlays aligned; do not use Earth distance tools.
         # Keep map navigation bounded by the same full survey footprint as the controls.
         m=leafmap.Map(max_bounds=True,min_lat=-50,max_lat=50,min_lon=-180,max_lon=180,
-                      max_bounds_viscosity=1.0,center=[0,0],zoom=1,tiles=None,crs='EPSG4326',draw_control=False,
+                      max_bounds_viscosity=1.0,zoom_snap=0,zoom_animation=False,center=[0,0],zoom=1,tiles=None,crs='EPSG4326',draw_control=False,
                       measure_control=False,fullscreen_control=False,latlon_control=False,
                       search_control=False,scale_control=False)
         # Add exactly one fullscreen control explicitly. Leafmap forwards its flag
@@ -203,9 +204,9 @@ if page == 'Explore':
             if isinstance(m._children[key],folium.raster_layers.TileLayer): del m._children[key]
         data=active_data
         
-        # The surface preview uses all samples inside the geographic bounds, while
-        # the shortlist also applies the minimum TiO2 and candidate-count filters.
-        region=data[data.longitude.between(st.session_state.plan['west'],st.session_state.plan['east']) & data.latitude.between(st.session_state.plan['south'],st.session_state.plan['north'])]
+        # Keep the scientific raster at the full survey extent. Search bounds
+        # filter candidates only; a separate border indicates the selected region.
+        region=data[data.longitude.between(-180,180) & data.latitude.between(-50,50)]
         field={'TiO₂ abundance':'tio2','Optical maturity':'omat','Terrain groups':'cluster','Modeled solar-wind exposure':'solar_wind_exposure'}[layer]
         
         # Define categorical cluster colors; continuous layers use a separate ramp.
@@ -213,13 +214,11 @@ if page == 'Explore':
         
         # Reconstruct the imported regular grid as a small RGBA raster overlay.
         if len(region):
-            p=st.session_state.plan
-            
-            # Recover and crop grid axes, ordering latitude north-to-south to match
+            # Recover the full survey grid, ordering latitude north-to-south to match
             # the image overlay's upper origin.
             xs=np.sort(np.asarray(data.attrs.get('grid_longitudes',data.longitude.unique())))
             ys=np.sort(np.asarray(data.attrs.get('grid_latitudes',data.latitude.unique())))[::-1]
-            xs=xs[(xs>=p['west'])&(xs<=p['east'])]; ys=ys[(ys>=p['south'])&(ys<=p['north'])]
+            xs=xs[(xs>=-180)&(xs<=180)]; ys=ys[(ys>=-50)&(ys<=50)]
             if len(xs)>1 and len(ys)>1:
                 
                 # Initialize transparent RGBA cells; unobserved locations stay transparent.
@@ -263,13 +262,49 @@ if page == 'Explore':
             max_native_zoom=8,max_zoom=24).add_to(m)
 
         # Add numbered shortlist markers with exact coordinates, proxy values,
-        # and terrain labels, then frame the map using the selected bounds.
+        # and terrain labels; the viewing extent is independent of search bounds.
         for rank,row in enumerate(result.itertuples(),1):
             popup=f'#{rank} · {row.site_id}<br>{row.latitude:.2f}°N, {row.longitude:.2f}°E<br>TiO₂ {row.tio2:.2f} wt%<br>OMAT {row.omat:.3f}<br>Modeled exposure {row.solar_wind_exposure:.3f} (0–1)<br>{row.terrain_model} terrain {row.cluster}'
             folium.Marker([row.latitude,row.longitude],tooltip=f'#{rank} {row.site_id}',popup=popup,
                 icon=folium.DivIcon(html=f'<div style="background:#76e0c5;color:#101722;border:2px solid white;border-radius:50%;width:25px;height:25px;text-align:center;font-weight:bold">{rank}</div>')).add_to(m)
         p=st.session_state.plan
-        m.fit_bounds([[p['south'],p['west']],[p['north'],p['east']]])
+        # Outline the selected search box above both rasters but below markers.
+        # No fill obscures the imagery, and the border remains visible at opacity 1.
+        folium.map.CustomPane('search_border',z_index=550,pointer_events=False).add_to(m)
+        folium.Rectangle([[p['south'],p['west']],[p['north'],p['east']]],
+                         color='#ffb000',weight=3,dash_array='8 5',fill=False,
+                         pane='search_border',interactive=False).add_to(m)
+        m.fit_bounds([[-50,-180],[50,180]],padding=(12,12))
+
+        # WMS bounds prevent requests for wholly external tiles but do not trim
+        # tiles straddling +/-50 degrees. Clip the entire imagery pane in Leaflet
+        # layer coordinates so those edge tiles cannot show polar imagery.
+        # Recompute after zoom/pan/resize; disabling zoom animation avoids a frame
+        # where tile scaling and the geographic clipping rectangle disagree.
+        clip_imagery=MacroElement()
+        clip_imagery._template=Template("""
+        {% macro script(this, kwargs) %}
+        (function () {
+            var map = {{ this._parent.get_name() }};
+            function clipLrocToSurvey() {
+                // Layer points share the imagery pane's coordinate system.
+                var northwest = map.latLngToLayerPoint([50, -180]);
+                var southeast = map.latLngToLayerPoint([-50, 180]);
+                map.getPane('lroc_imagery').style.clip = 'rect(' +
+                    northwest.y + 'px, ' + southeast.x + 'px, ' +
+                    southeast.y + 'px, ' + northwest.x + 'px)';
+            }
+            map.whenReady(clipLrocToSurvey);
+            map.on('move zoom viewreset resize', clipLrocToSurvey);
+            map.on('resize', function () {
+                // Fullscreen and responsive layout changes still frame the survey.
+                map.fitBounds([[-50, -180], [50, 180]], {padding: [12, 12]});
+                clipLrocToSurvey();
+            });
+        })();
+        {% endmacro %}
+        """)
+        clip_imagery.add_to(m)
         # Leafmap's Streamlit helper uses a deprecated HTML component. Render
         # the same app-generated map HTML through Streamlit's current iframe API.
         # Keep the helper's layer control and the existing 410-pixel map height.
@@ -277,7 +312,7 @@ if page == 'Explore':
         # never insert user questions or model-generated HTML into this iframe.
         m.add_layer_control()
         st.iframe(m.to_html(), height=410)
-        st.caption('Lunar longitude/latitude · LROC WAC imagery is on top; use its opacity slider or the map layer menu to reveal the sampled scientific layer. Continuous layers: dark = low, gold = high. Terrain groups: mint 0 · gold 1 · violet 2 · pink 3 · blue 4 · yellow 5.')
+        st.caption('Lunar longitude/latitude · Orange dashed border = selected search region. Layers retain the full -180 to 180 longitude, -50 to 50 latitude extent. LROC WAC imagery is on top; use its opacity slider or the map layer menu to reveal the sampled scientific layer. Continuous layers: dark = low, gold = high. Terrain groups: mint 0 · gold 1 · violet 2 · pink 3 · blue 4 · yellow 5.')
         st.caption('Imagery streams from the LROC WMS service and may load slowly or be unavailable. Its 100 m/px source resolution does not increase the resolution of the prospecting measurements.')
         st.markdown('[LROC WAC_GLOBAL imagery source](https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_GLOBAL)')
         if field == 'solar_wind_exposure':
