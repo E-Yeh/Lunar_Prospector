@@ -1,0 +1,17 @@
+{
+  "version": "2.0",
+  "cases": 32,
+  "turns": 35,
+  "dataset_sha256": "3ed620e3cc86ad81c3c16578627becc6e4201a9c80bbd72210d7ec0fcb6af7cb",
+  "design": "Cases and criteria frozen before live trials; each case starts at the global default and empty conversation.",
+  "migration": "Retains MS01\u2013MS32 IDs and original prompts for traceability; replaces single-factor rankings with prospectivity, analysis and multi-turn tasks.",
+  "baseline": "Always search the current plan (no intent interpretation); offline comparator, never selectable in the product.",
+  "pass_criteria": "All expected actions, plans, independent shortlist ranks and required evidence across every turn must pass. Unsupported and clarification turns must preserve search state.",
+  "unscored": "Provider/authentication/quota/network failures and browser transport failures; reported separately, never passes.",
+  "not_measured": [
+    "helium-3 predictive accuracy",
+    "live model reasoning text (the app generates deterministic evidence)",
+    "user usability"
+  ],
+  "live_mode": "Hosted public UI with server-side Gemini key; do not extract the key. UI observation does not expose private routing JSON."
+}
