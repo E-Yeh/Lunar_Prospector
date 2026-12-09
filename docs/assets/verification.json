@@ -1,0 +1,266 @@
+{
+  "scope": "Implementation checks; not live LLM performance or geological accuracy",
+  "recorded_at_utc": "2026-12-09T20:26:07.513776+00:00",
+  "python": "3.12.16",
+  "base_commit": "55bc9c21f5f4ec44eac46aec3d471aa2d391f3fb",
+  "source_sha256": {
+    "MoonScout.ipynb": "69d6e2578c24c1fa4ba12aa7b913672efc4cab0d42eedcccb71c93e9599d2d70",
+    "core.py": "49288e2863ca58f03d4d5e71ddebbc31cc4f4bbf4f33bb74c1ea129174ce84fa",
+    "rasters.py": "8e3906343218f53d75462f988c490d0c7e55e335472d22814c682a4c6f5c487f",
+    "app.py": "10dea6e08f5ca86c70a0f41a51573fe4f4cf8d8609bb4a6414f614c9c2e599c1",
+    "test_app.py": "aac7a825e253983f328593fb42d369d9733cf477f24b393aad58bf14b7bc8436",
+    "requirements.txt": "ae46dc67ce9763935fdfe5630d6a29d46b93fd0b3dca9521f442ce4ef10ec62a",
+    "verify_release.py": "79417c02a44d816eb84a969e48ec4722a3c073b4c044832873808bead1189624"
+  },
+  "tests_run": 29,
+  "successful": true,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "tests": [
+    {
+      "test": "test_app.AutomaticSourceTests.test_automatic_app",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.AutomaticSourceTests.test_old_cache_rebuilds_from_rasters",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.AutomaticSourceTests.test_source_failure_has_no_fallback",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.AutomaticSourceTests.test_sources_and_cache",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.ChatAnalysisTests.test_comparison_and_clarification",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.ChatAnalysisTests.test_ranking_explanation_preserves_data",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.ChatAnalysisTests.test_router_protocol_and_clarification_context",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.ChatAnalysisTests.test_summary_and_parameter_validation",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.ChatAnalysisTests.test_terrain_regions_and_coverage",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.GeminiPlannerTests.test_diagnostic_fields_cannot_echo_credentials",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.GeminiPlannerTests.test_followup_and_request",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.GeminiPlannerTests.test_gemini_blocked_and_malformed_candidates",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.GeminiPlannerTests.test_invalid_model_results",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.GeminiPlannerTests.test_missing_key_and_empty_question",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.GeminiPlannerTests.test_non_json_error_and_success_logging",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.GeminiPlannerTests.test_provider_failures",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.GeminiPlannerTests.test_safe_authentication_diagnostics",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.GeographicExposureTests.test_against_orbital_integration",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.GeographicExposureTests.test_continuity_range_and_shielding",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.GeographicExposureTests.test_invalid_inputs",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.GeographicExposureTests.test_reference_values_and_symmetry",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.GeographicExposureTests.test_removed_ranking_is_rejected",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.ProspectivityTests.test_invalid_inputs_are_unavailable_not_zero_or_clipped",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.ProspectivityTests.test_only_prospectivity_is_accepted",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.ProspectivityTests.test_ranking_ties_and_invalid_exclusions",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.ProspectivityTests.test_reference_values_and_global_scaling",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.TerrainClusteringTests.test_group_count_and_invalid_inputs",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.TerrainClusteringTests.test_three_feature_fit_and_ranking",
+      "status": "passed"
+    },
+    {
+      "test": "test_app.TerrainClusteringTests.test_undefined_silhouette",
+      "status": "passed"
+    }
+  ],
+  "reference_baseline": "Hand-calculated index values, analytical exposure limits, and independent orbital quadrature",
+  "limitations": [
+    "Provider responses are mocked",
+    "No independent helium-3 validation",
+    "No follow-up user study",
+    "Cached publisher rasters used"
+  ],
+  "data": {
+    "paired_samples": 8997,
+    "usable_index_samples": 1485,
+    "below_tio2_detection": 7512,
+    "zero_omat": 17,
+    "source_provenance": [
+      {
+        "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N0450.IMG",
+        "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N0450.IMG",
+        "bytes": 145631208,
+        "sha256": "71987000fce8d03f49d8020b8c9dddefe293cd17988359d4c630f6b05db0e499",
+        "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+        "product": "WAC_TIO2_E350N0450.IMG",
+        "units": "wt%",
+        "native_resolution": "about 400 m/pixel",
+        "scale": 1.0,
+        "offset": 0.0
+      },
+      {
+        "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N1350.IMG",
+        "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N1350.IMG",
+        "bytes": 145609920,
+        "sha256": "f02bd49f8fd2281499b2f5d10aa0639a81e4cf4893345324afd8442a1bbebaf5",
+        "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+        "product": "WAC_TIO2_E350N1350.IMG",
+        "units": "wt%",
+        "native_resolution": "about 400 m/pixel",
+        "scale": 1.0,
+        "offset": 0.0
+      },
+      {
+        "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N2250.IMG",
+        "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N2250.IMG",
+        "bytes": 145609920,
+        "sha256": "031b1078163608b6b3472284e92a4016c7b3ab845d09e6e8e5758f19d8feb45c",
+        "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+        "product": "WAC_TIO2_E350N2250.IMG",
+        "units": "wt%",
+        "native_resolution": "about 400 m/pixel",
+        "scale": 1.0,
+        "offset": 0.0
+      },
+      {
+        "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N3150.IMG",
+        "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N3150.IMG",
+        "bytes": 145609920,
+        "sha256": "2ee61c98dee1b0afd2f5a99c2e45696cbc2ff2e8bdc9da1ad2babd8b5e7e4dbf",
+        "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+        "product": "WAC_TIO2_E350N3150.IMG",
+        "units": "wt%",
+        "native_resolution": "about 400 m/pixel",
+        "scale": 1.0,
+        "offset": 0.0
+      },
+      {
+        "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S0450.IMG",
+        "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S0450.IMG",
+        "bytes": 145631208,
+        "sha256": "4a7ad0962328f07eb2495af72f4925c71171ffee47393d4542269558af622c5b",
+        "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+        "product": "WAC_TIO2_E350S0450.IMG",
+        "units": "wt%",
+        "native_resolution": "about 400 m/pixel",
+        "scale": 1.0,
+        "offset": 0.0
+      },
+      {
+        "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S1350.IMG",
+        "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S1350.IMG",
+        "bytes": 145609920,
+        "sha256": "0e0ef62d02b772fdb620e7ea7557a26b2b604fab14d172e32a45a3f8c00bc8d7",
+        "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+        "product": "WAC_TIO2_E350S1350.IMG",
+        "units": "wt%",
+        "native_resolution": "about 400 m/pixel",
+        "scale": 1.0,
+        "offset": 0.0
+      },
+      {
+        "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S2250.IMG",
+        "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S2250.IMG",
+        "bytes": 145609920,
+        "sha256": "94772a818f1c7e32249bebab77f0a9e6b65556e583d88ed08ff129adeab324a2",
+        "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+        "product": "WAC_TIO2_E350S2250.IMG",
+        "units": "wt%",
+        "native_resolution": "about 400 m/pixel",
+        "scale": 1.0,
+        "offset": 0.0
+      },
+      {
+        "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S3150.IMG",
+        "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S3150.IMG",
+        "bytes": 145609920,
+        "sha256": "7db0925d9b087a9ba64ae01206b989ffb6ae8565fc1043d034b8998b95cd7092",
+        "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+        "product": "WAC_TIO2_E350S3150.IMG",
+        "units": "wt%",
+        "native_resolution": "about 400 m/pixel",
+        "scale": 1.0,
+        "offset": 0.0
+      },
+      {
+        "source_url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Lunar_MI_mineral_maps/4ppd/Lunar_Kaguya_MIMap_MineralDeconv_OpticalMaturityIndex_50N50S.tif",
+        "resolved_url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Lunar_MI_mineral_maps/4ppd/Lunar_Kaguya_MIMap_MineralDeconv_OpticalMaturityIndex_50N50S.tif",
+        "bytes": 2308623,
+        "sha256": "72bbbfeff8896474317fc32b12ed29fd6c5d961c62add3b80bd1be840066eb57",
+        "source_page": "https://astrogeology.usgs.gov/search/map/kaguya_lunar_multiband_imager_mi_derived_optical_maturity_omat_50n50s_512ppd_59mpp",
+        "product": "Kaguya MI Optical Maturity Index 50N50S",
+        "resolution": "Publisher-provided 4 ppd overview of the 512 ppd dataset",
+        "credit": "JAXA/SELENE; Lemelin et al. (2016)"
+      },
+      {
+        "sampling": "Nearest pixel at 2-degree grid centers; no missing values filled",
+        "valid_samples": 8997,
+        "excluded_samples": 3,
+        "coverage": "180W–180E, 50S–50N",
+        "quality_filter": "TiO2 0–15 wt%; OMAT 0–1"
+      }
+    ]
+  }
+}

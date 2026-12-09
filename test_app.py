@@ -35,12 +35,12 @@ def api_response(plan=None, supported=True, status='completed', content=None):
 class GeminiPlannerTests(unittest.TestCase):
     # Check follow-up state and the exact structured request sent to Gemini.
     def test_followup_and_request(self):
-        first = dict(DEFAULT, priority='tio2')
+        first = dict(DEFAULT, minimum_tio2=5.)
         with patch('core.requests.post', side_effect=[api_response(first), api_response(dict(first, top_n=5))]) as post:
-            p = plan_query('highest TiO2', DEFAULT, api_key='test-only-key')
+            p = plan_query('TiO2 at least 5 wt%' , DEFAULT, api_key='test-only-key')
             result = plan_query('top 5', p, api_key='test-only-key')
         self.assertEqual(result, dict(first, top_n=5))
-        self.assertEqual(DEFAULT['priority'], 'balanced')
+        self.assertEqual(DEFAULT['priority'], 'prospectivity')
         args, kwargs = post.call_args
         self.assertEqual(args[0], 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent')
         self.assertEqual(kwargs['headers'], {'x-goog-api-key': 'test-only-key'})
@@ -194,32 +194,50 @@ class AutomaticSourceTests(unittest.TestCase):
     # Run the generated Streamlit app, confirm automatic loading and absence
     # of upload controls, then exercise a query and Methods-page navigation.
     def test_automatic_app(self):
-        at=AppTest.from_file(str(__import__('pathlib').Path(__file__).with_name('app.py')),default_timeout=120).run()
+        import streamlit
+        with patch('streamlit.download_button',wraps=streamlit.download_button) as downloads:
+            at=AppTest.from_file(str(__import__('pathlib').Path(__file__).with_name('app.py')),default_timeout=120).run()
+        exports={call.args[0]:call.args[1] for call in downloads.call_args_list}
+        metadata=json.loads(exports['Download query & provenance'])
+        self.assertEqual(metadata['prospectivity_model']['shielded_fraction'],.25)
+        self.assertEqual(metadata['exposure_model']['shielded_fraction'],.25)
+        self.assertNotIn('baseline_model',metadata)
+        self.assertEqual(metadata['plan']['priority'],'prospectivity')
+        import io, pandas as pd
+        csv=pd.read_csv(io.StringIO(exports['Download shortlist (CSV)']))
+        self.assertTrue((csv.prospectivity_status=='valid').all())
+        np.testing.assert_allclose(csv.prospectivity_index,csv.tio2*csv.solar_wind_exposure/csv.omat)
+        self.assertTrue((csv.prospectivity_shielded_fraction==.25).all())
         self.assertFalse(at.exception)
         self.assertIsNotNone(at.session_state['data'])
+        self.assertEqual(at.session_state['plan']['priority'],'prospectivity')
+        self.assertIn('Prospectivity index',at.dataframe[0].value.columns)
+        self.assertNotIn('score',csv.columns)
+        self.assertNotIn('Baseline score',at.dataframe[0].value.columns)
+        self.assertEqual([t.label for t in at.tabs],['Map & shortlist','Ask MoonScout'])
+        self.assertFalse([s for s in at.selectbox if s.label=='Rank by'])
+        data=at.session_state['data']
+        expected=rank_sites(data,DEFAULT)
+        np.testing.assert_allclose(at.dataframe[0].value['Prospectivity index'],expected.prospectivity_index.round(3))
         self.assertEqual(at.sidebar.radio[0].options,['Explore','Methods & project'])
         self.assertEqual(len(at.get('file_uploader')),0)
         at.secrets['GEMINI_API_KEY'] = 'test-only-key'
         at.run()
         self.assertEqual(len(at.toggle), 0)
-        at.text_area[0].set_value('highest TiO2')
+        at.text_area[0].set_value('Find the top 5 prospecting candidates')
         [b for b in at.button if b.label=='Ask MoonScout'][0].click()
-        with patch('core.requests.post', return_value=chat_api_response(dict(DEFAULT, priority='tio2'))):
+        with patch('core.requests.post', return_value=chat_api_response(dict(DEFAULT, top_n=5))):
             at.run()
         self.assertFalse(at.exception)
-        self.assertEqual(at.session_state['plan']['priority'],'tio2')
-        # Exercise modeled exposure end-to-end using the real loaded samples.
-        at.text_area[0].set_value('highest solar wind exposure')
-        [b for b in at.button if b.label=='Ask MoonScout'][0].click()
-        with patch('core.requests.post', return_value=chat_api_response(dict(DEFAULT, priority='exposure'))):
-            at.run()
+        self.assertEqual(at.session_state['plan']['top_n'],5)
+        # Surface inspection does not change prospectivity ordering.
         [s for s in at.selectbox if s.label=='Surface layer'][0].set_value('Modeled solar-wind exposure').run()
         self.assertFalse(at.exception)
         data = at.session_state['data']
         self.assertTrue(data.solar_wind_exposure.between(0,1).all())
         ranked = rank_sites(data, at.session_state['plan'])
-        self.assertTrue(ranked.solar_wind_exposure.is_monotonic_decreasing)
-        self.assertIn('solar_wind_exposure', at.dataframe[0].value.columns)
+        self.assertTrue(ranked.prospectivity_index.is_monotonic_decreasing)
+        self.assertIn('Exposure F (0–1)', at.dataframe[0].value.columns)
         self.assertTrue(any('not measured flux' in item[1] for item in at.session_state['history']))
         previous = dict(at.session_state['plan'])
         history = list(at.session_state['history'])
@@ -244,7 +262,7 @@ class AutomaticSourceTests(unittest.TestCase):
         self.assertIn('Compare some candidates',post.call_args.kwargs['json']['systemInstruction']['parts'][0]['text'])
         self.assertIsNone(at.session_state['pending_request'])
         # Protocol fixtures select actions; Python uses real cached source samples.
-        for action,parameters in [('explain_ranking',{}),('sensitivity',{}),('explain_terrain',{}),
+        for action,parameters in [('explain_ranking',{}),('explain_terrain',{}),
                                   ('compare_regions',{'regions':[dict(previous,east=0.),dict(previous,west=0.)]}),
                                   ('coverage',{}),('summarize',{})]:
             at.text_area[0].set_value(action)
@@ -261,7 +279,7 @@ class AutomaticSourceTests(unittest.TestCase):
         self.assertEqual(data.attrs['terrain_diagnostics']['features'],TERRAIN_FEATURES)
         self.assertEqual(data.cluster.nunique(),TERRAIN_GROUPS)
         # The shortlist exposes one terrain label and hides redundant model metadata.
-        self.assertIn('cluster', at.dataframe[0].value.columns)
+        self.assertIn('Terrain group', at.dataframe[0].value.columns)
         self.assertTrue({'clustering_space','terrain_model','terrain_features','kmeans_cluster'}.isdisjoint(at.dataframe[0].value.columns))
         [s for s in at.selectbox if s.label=='Surface layer'][0].set_value('Terrain groups').run()
         self.assertFalse(at.exception)
@@ -300,7 +318,7 @@ class GeographicExposureTests(unittest.TestCase):
     # Known physical limits: no shielding recovers cos(latitude), and the
     # equatorial farside stays at one; poles receive zero in this zero-tilt model.
     def test_reference_values_and_symmetry(self):
-        self.assertAlmostEqual(float(geographic_exposure(0, 0)), 1-np.sin(.2*np.pi))
+        self.assertAlmostEqual(float(geographic_exposure(0, 0)), 1-np.sin(.25*np.pi))
         self.assertAlmostEqual(float(geographic_exposure(0, 180)), 1.)
         self.assertAlmostEqual(float(geographic_exposure(60, 180)), .5)
         np.testing.assert_allclose(geographic_exposure([90,-90], 30), 0, atol=1e-15)
@@ -324,7 +342,7 @@ class GeographicExposureTests(unittest.TestCase):
 
     # Check branch joins, range, and monotonic shielding across the globe.
     def test_continuity_range_and_shielding(self):
-        for boundary in [54.,126.]:
+        for boundary in [45.,135.]:
             self.assertAlmostEqual(float(geographic_exposure(0,boundary-1e-7)),
                                    float(geographic_exposure(0,boundary+1e-7)), places=8)
         lat,lon = np.meshgrid(np.linspace(-90,90,181),np.linspace(-180,180,361))
@@ -340,10 +358,11 @@ class GeographicExposureTests(unittest.TestCase):
 
     # Exercise the exposure planner contract without an API call; retrieval is
     # checked against real samples by AutomaticSourceTests above.
-    def test_exposure_query_plan(self):
+    def test_removed_ranking_is_rejected(self):
         expected = dict(DEFAULT, priority='exposure')
         with patch('core.requests.post', return_value=api_response(expected)):
-            self.assertEqual(plan_query('highest solar wind exposure',DEFAULT,api_key='test-only-key'),expected)
+            with self.assertRaises(ValueError):
+                plan_query('highest solar wind exposure',DEFAULT,api_key='test-only-key')
 
 
 class TerrainClusteringTests(unittest.TestCase):
@@ -374,7 +393,9 @@ class TerrainClusteringTests(unittest.TestCase):
         self.assertEqual(report['clustering_dimensions'],3)
         np.testing.assert_allclose(report['scaler_mean'],scaler.mean_)
         np.testing.assert_allclose(report['scaler_scale'],scaler.scale_)
-        np.testing.assert_allclose(data.score,100*(.65*self.raw.tio2.rank(pct=True)+.35*(-self.raw.omat).rank(pct=True)))
+        self.assertNotIn('score',data)
+        valid=data.dropna(subset=['prospectivity_index'])
+        np.testing.assert_allclose(valid.prospectivity_index,valid.tio2*valid.solar_wind_exposure/valid.omat)
         self.assertEqual(data.attrs['grid_longitudes'],self.raw.attrs['grid_longitudes'])
         self.assertNotIn('cluster',self.raw)
         self.assertTrue(-1 <= self.silhouette <= 1)
@@ -386,7 +407,7 @@ class TerrainClusteringTests(unittest.TestCase):
         data,_=fit_terrain(self.raw,k=3)
         self.assertEqual(data.cluster.nunique(),3)
         self.assertEqual(data.attrs['terrain_diagnostics']['groups'],3)
-        np.testing.assert_allclose(data.score,self.fitted.score)
+        np.testing.assert_allclose(data.prospectivity_index,self.fitted.prospectivity_index,equal_nan=True)
         for k in [True,1,2.5]:
             with self.subTest(k=k), self.assertRaises(ValueError):
                 fit_terrain(self.raw,k=k)
@@ -404,7 +425,7 @@ class TerrainClusteringTests(unittest.TestCase):
 
 def chat_request(action='search', plan=None, **parameters):
     """Create an explicit routing fixture; no model-generated scientific data is used."""
-    value=dict(action=action,plan=dict(plan or DEFAULT),site_ids=[],ranks=[],groups=[],regions=[],weights=[],clarification='')
+    value=dict(action=action,plan=dict(plan or DEFAULT),site_ids=[],ranks=[],groups=[],regions=[],clarification='')
     value.update(parameters)
     return value
 
@@ -425,7 +446,8 @@ class ChatAnalysisTests(unittest.TestCase):
             'longitude':[-1.,1.,-1.,1.], 'tio2':[4.,8.,6.,2.], 'omat':[.1,.4,.2,.3],
             'solar_wind_exposure':[.2,.8,.4,.6], 'cluster':['0','1','0','1'],
             'terrain_model':['K-means']*4,'terrain_features':['test']*4,'clustering_space':['test']*4})
-        self.data['score']=100*(.65*self.data.tio2.rank(pct=True)+.35*(-self.data.omat).rank(pct=True))
+        from core import add_prospectivity
+        self.data = add_prospectivity(self.data)
         self.data.attrs={'grid_longitudes':[-1.,1.],'grid_latitudes':[-1.,1.]}
         self.plan=dict(DEFAULT,west=-2.,east=2.,south=-2.,north=2.,top_n=2)
 
@@ -437,22 +459,20 @@ class ChatAnalysisTests(unittest.TestCase):
     def test_comparison_and_clarification(self):
         """Resolve visible ordinal ranks, and never silently substitute unknown sites."""
         result=self.run_analysis('compare_candidates',ranks=[1,2])
-        self.assertIn('B',result['text']); self.assertIn('C',result['text'])
+        self.assertIn('| A |',result['text']); self.assertIn('| C |',result['text'])
         self.assertEqual(result['plan'],self.plan)
         self.assertEqual(self.run_analysis('compare_candidates')['action'],'clarify')
         self.assertEqual(self.run_analysis('compare_candidates',site_ids=['X','Y'])['action'],'clarify')
         self.assertEqual(self.run_analysis('compare_candidates',ranks=[1,3])['action'],'clarify')
 
-    def test_ranking_contributions_and_sensitivity(self):
-        """Check hand-calculated contributions and opposite-weight winners; preserve data."""
+    def test_ranking_explanation_preserves_data(self):
         before=self.data.copy(deep=True)
-        result=self.run_analysis('explain_ranking',site_ids=['B'])
-        self.assertIn('65.000',result['text']); self.assertIn('8.750',result['text'])
-        self.assertIn('73.750',result['text'])
-        report=self.run_analysis('sensitivity',weights=[0.,1.])
-        self.assertIn('| 0.000 | 1.000 | A |',report['text'])
-        self.assertIn('| 1.000 | 0.000 | B |',report['text'])
-        self.assertTrue(before.equals(self.data)); self.assertEqual(report['plan'],self.plan)
+        result=self.run_analysis('explain_ranking',site_ids=['A'])
+        expected=self.data.loc[self.data.site_id=='A','prospectivity_index'].iloc[0]
+        self.assertIn(f'{expected:.3f}',result['text'])
+        self.assertIn('25% orbital shielding',result['text'])
+        self.assertTrue(before.equals(self.data))
+        self.assertEqual(result['plan'],self.plan)
 
     def test_terrain_regions_and_coverage(self):
         """Compute medians from full regions and distinguish missing pairs from exclusions."""
@@ -474,7 +494,7 @@ class ChatAnalysisTests(unittest.TestCase):
         report=self.run_analysis('coverage')
         summary=execute_analysis(chat_request('summarize',self.plan),self.data,self.plan,[report])
         self.assertIn(report['text'],summary['text'])
-        for request in [chat_request('sensitivity',self.plan,weights=[float('nan')]),
+        for request in [chat_request('coverage',self.plan,weights=[.65]),
                         chat_request('coverage',self.plan,ranks=[1]),
                         chat_request('compare_candidates',self.plan,ranks=[True])]:
             with self.assertRaises(ValueError): validate_chat_request(request)
@@ -498,4 +518,72 @@ class ChatAnalysisTests(unittest.TestCase):
 
 # Run unittest only when the generated test_app.py is executed directly;
 # importing it for test discovery does not start another test run.
+
+
+class ProspectivityTests(unittest.TestCase):
+    def test_reference_values_and_global_scaling(self):
+        from core import add_prospectivity
+        import pandas as pd
+        raw = pd.DataFrame({'latitude':[0.,0.,60.,0.], 'longitude':[180.,0.,180.,180.],
+                            'tio2':[8.,8.,8.,4.], 'omat':[.2,.2,.2,.2]})
+        before = raw.copy(deep=True)
+        result = add_prospectivity(raw)
+        # Independent physical limits and hand-calculated TiO2 * F / OMAT.
+        np.testing.assert_allclose(result.solar_wind_exposure,[1.,1-np.sqrt(.5),.5,1.])
+        np.testing.assert_allclose(result.prospectivity_index,[40.,40*(1-np.sqrt(.5)),20.,20.])
+        self.assertTrue((result.prospectivity_status == 'valid').all())
+        np.testing.assert_allclose(add_prospectivity(raw.iloc[[1]]).prospectivity_index,
+                                   result.iloc[[1]].prospectivity_index)
+        self.assertTrue(raw.equals(before))
+
+    def test_invalid_inputs_are_unavailable_not_zero_or_clipped(self):
+        from core import add_prospectivity
+        import pandas as pd
+        raw = pd.DataFrame({'latitude':[0.]*10, 'longitude':[180.]*10,
+            'tio2':[8.,8.,8.,8.,1.,16.,np.nan,8.,8.,2.],
+            'omat':[0.,-.1,np.nan,np.inf,.2,.2,.2,1.1,1e-320,.2]})
+        result = add_prospectivity(raw)
+        self.assertTrue(result.prospectivity_index.iloc[:9].isna().all())
+        self.assertEqual(result.prospectivity_index.iloc[9],10.)
+        self.assertEqual(result.prospectivity_status.iloc[0],'invalid_omat')
+        self.assertEqual(result.prospectivity_status.iloc[4],'below_tio2_detection')
+        self.assertEqual(result.prospectivity_status.iloc[8],'nonfinite_index')
+        # Very small positive values are not silently clipped to an arbitrary floor.
+        raw.loc[0,'omat']=.001
+        self.assertEqual(add_prospectivity(raw).prospectivity_index.iloc[0],8000.)
+
+    def test_ranking_ties_and_invalid_exclusions(self):
+        from core import add_prospectivity, explain, execute_analysis, validate_plan
+        import pandas as pd
+        raw = pd.DataFrame({'site_id':['B','A','C','D'], 'latitude':[0.]*4,
+            'longitude':[180.]*4,'tio2':[8.,8.,1.,10.],'omat':[.2,.2,.1,0.],
+            'terrain_model':['K-means']*4,'terrain_features':['test']*4,
+            'clustering_space':['test']*4,'cluster':['0']*4,'solar_wind_exposure':[1.]*4})
+        data=add_prospectivity(raw)
+        plan=dict(DEFAULT,minimum_tio2=2,top_n=4)
+        validate_plan(plan)
+        self.assertEqual(list(rank_sites(data,plan).site_id),['A','B'])
+        self.assertNotIn('score',data)
+        report=execute_analysis(chat_request('explain_ranking',plan),data,plan)['text']
+        self.assertIn('40.000',report)
+        self.assertIn('25% orbital shielding',report)
+        self.assertIn('not ppb',report)
+        empty=rank_sites(data,dict(plan,minimum_tio2=9))
+        self.assertTrue(empty.empty)
+        self.assertIn('positive OMAT',explain(empty,plan))
+
+    def test_only_prospectivity_is_accepted(self):
+        from core import validate_plan, CHAT_ACTIONS, CHAT_SCHEMA
+        self.assertEqual(PLAN_SCHEMA['properties']['plan']['properties']['priority']['enum'],['prospectivity'])
+        self.assertNotIn('sensitivity',CHAT_ACTIONS)
+        self.assertNotIn('weights',CHAT_SCHEMA['properties'])
+        for minimum in [0.,1.,15.1]:
+            with self.assertRaises(ValueError):
+                validate_plan(dict(DEFAULT,minimum_tio2=minimum))
+        for priority in ['balanced','tio2','maturity','exposure']:
+            with self.assertRaises(ValueError):
+                validate_plan(dict(DEFAULT,priority=priority))
+        with patch('core.requests.post',return_value=api_response(DEFAULT)):
+            self.assertEqual(plan_query('best candidates',DEFAULT,api_key='fixture'),DEFAULT)
+
 if __name__=='__main__': unittest.main()
