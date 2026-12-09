@@ -1,14 +1,14 @@
 {
   "scope": "Implementation checks; not live LLM performance or geological accuracy",
-  "recorded_at_utc": "2026-12-09T22:21:40.772785+00:00",
+  "recorded_at_utc": "2026-12-09T23:17:12.837502+00:00",
   "python": "3.12.16",
-  "base_commit": "11a270aa0e978c20dae61b8dfc6edf033010f79a",
+  "base_commit": "e79aced8cb7a9666ef9d0d4683980b064767d30b",
   "source_sha256": {
-    "MoonScout.ipynb": "1566dfb273f07db32402fcbd9d93fb7f33f1cf8ba10c05c02c390516f1b2c5e5",
+    "MoonScout.ipynb": "efc9d9dc10796e196b2a28ed562578b6f4aca3e29f864efe2d0d723135fc372e",
     "core.py": "49288e2863ca58f03d4d5e71ddebbc31cc4f4bbf4f33bb74c1ea129174ce84fa",
     "rasters.py": "8e3906343218f53d75462f988c490d0c7e55e335472d22814c682a4c6f5c487f",
-    "app.py": "623ed04d10c2affbdbe3ba19afcb9f6427c90364bd43d2cd43e0fb7aca53f879",
-    "test_app.py": "00b38993d743d5ce7ca8c5f32376a80a6ba4b6b1630c3463d1485533e5caa647",
+    "app.py": "6f99f70aa713a481e516bbd0fab641584c37a9f1d492d325458a3920ddbb67b3",
+    "test_app.py": "85dd1eab8d396796ab6607b8e817dfbad83ad89d422501c98ae7e0e99b2599ca",
     "requirements.txt": "ae46dc67ce9763935fdfe5630d6a29d46b93fd0b3dca9521f442ce4ef10ec62a",
     "verify_release.py": "79417c02a44d816eb84a969e48ec4722a3c073b4c044832873808bead1189624"
   },

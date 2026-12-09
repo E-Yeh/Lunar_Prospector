@@ -16,7 +16,37 @@ from rasters import load_sources, SOURCE_PAGES
 
 # Configure the browser page and inject the interface's compact visual styling.
 st.set_page_config(page_title='MoonScout | Lunar prospecting', page_icon='🌘', layout='wide')
-st.markdown('''<style>.block-container{padding-top:2rem}h1{letter-spacing:-1.8px} div[data-testid="stMetric"]{background:#151e2d;padding:12px;border-radius:12px} div[data-testid="stMetricValue"]{font-size:1.4rem} .eyebrow{color:#76e0c5;letter-spacing:3px;font-size:12px}</style>''',unsafe_allow_html=True)
+st.markdown('''<style>.block-container{padding-top:2rem}h1{letter-spacing:-1.8px} div[data-testid="stMetric"]{background:#151e2d;padding:12px;border-radius:12px} div[data-testid="stMetricValue"]{font-size:1.4rem} .eyebrow{color:#76e0c5;letter-spacing:3px;font-size:12px}
+/* Main workspace tabs: large targets, clear active state, visible keyboard focus. */
+[data-testid="stTabs"] [role="tablist"] {
+    display: flex; gap: .65rem; width: 100%; height: auto;
+    padding: .45rem; margin: .5rem 0 1.15rem;
+    background: #101a28; border: 1px solid #33475e; border-radius: 14px;
+}
+[data-testid="stTabs"] [role="tab"] {
+    flex: 1 1 0; min-width: 0; min-height: 64px; height: auto;
+    justify-content: center; padding: .85rem 1rem;
+    border: 1px solid #40536b; border-radius: 10px;
+    background: #19283b; color: #edf2f7;
+}
+[data-testid="stTabs"] [role="tab"] p {
+    font-size: 1.2rem; font-weight: 700; line-height: 1.35; white-space: normal;
+}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] {
+    background: #76e0c5; color: #0b101a; border-color: #76e0c5;
+    box-shadow: inset 0 -4px 0 #369d84;
+}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] p { color: #0b101a; }
+[data-testid="stTabs"] [role="tab"]:hover { border-color: #b5f4e4; }
+[data-testid="stTabs"] [role="tab"]:focus-visible {
+    outline: 3px solid #ffce73; outline-offset: 2px;
+}
+@media (max-width: 600px) {
+    [data-testid="stTabs"] [role="tablist"] { gap: .35rem; padding: .35rem; }
+    [data-testid="stTabs"] [role="tab"] { min-height: 60px; padding: .75rem .4rem; }
+    [data-testid="stTabs"] [role="tab"] p { font-size: 1rem; }
+}
+</style>''',unsafe_allow_html=True)
 
 # Reset stale fitted tables and conversation labels when the policy changes.
 if st.session_state.get('data_policy_version') != 11:
@@ -35,28 +65,12 @@ def server_setting(name, default=''):
 api_key = server_setting('GEMINI_API_KEY', GEMINI_API_KEY)
 model = server_setting('GEMINI_MODEL', GEMINI_MODEL)
 
-# Portfolio link and query-engine status. All questions use Gemini.
-with st.sidebar:
-    st.markdown('### 🌘 MoonScout')
-    st.caption('LUNAR PROSPECTING WORKSPACE')
-    st.markdown('[Methods, sources & evaluation ↗](https://e-yeh.github.io/Lunar_Prospector/#methods)')
-    st.caption(f'K-means · {TERRAIN_GROUPS} terrain groups')
-    st.caption('Clustering inputs: TiO₂, OMAT, and modeled exposure.')
-    st.divider()
-    st.caption('QUERY ENGINE')
-    st.caption(f'Gemini · {model}')
-    if not api_key:
-        st.warning('Set GEMINI_API_KEY in the app secrets to enable questions.')
-    st.divider()
-    st.write('No dataset loaded' if st.session_state.data is None else 'Source raster data')
-    if st.session_state.data is not None:
-        st.caption(f'{len(st.session_state.data):,} valid samples · {TERRAIN_GROUPS} terrain groups')
-
 # Display the workspace title and source description.
 st.title('🌘 MoonScout')
 st.subheader('A shortlist for your next lunar investigation')
 st.caption('Compare titanium abundance, optical maturity, and modeled solar-wind exposure. Build a shortlist for further investigation.')
 st.caption('Remote-sensing layers: LROC WAC TiO₂ and USGS Kaguya MI OMAT. Solar-wind exposure is a geographic model.')
+st.markdown('[Methods, sources & evaluation ↗](https://e-yeh.github.io/Lunar_Prospector/#methods)')
 
 # Load real source data once per session and fit terrain groups,
 # and stores data, silhouette, and provenance for later reruns.
@@ -78,7 +92,7 @@ if st.session_state.data is None:
         if st.button('Retry source loading'):
             st.rerun()
         st.stop()
-st.caption('Automatically loaded • LROC scientific abundance tiles + USGS OMAT 4 ppd overview • 2° sampling grid')
+st.caption(f"{len(st.session_state.data):,} valid source samples · {TERRAIN_GROUPS} terrain groups · 2° sampling grid · LROC abundance tiles + USGS OMAT 4 ppd overview")
 
 # Read the current plan, then collect region and ranking edits in a form
 # so they are validated and applied together on submission.
@@ -113,9 +127,11 @@ with st.expander('Search region & filters',expanded=False):
 map_section, chat_section=st.tabs(['Map & shortlist','Ask MoonScout'])
 with chat_section:
     st.subheader('Ask MoonScout')
+    st.caption(f'Query engine: Gemini · {model}')
+    if not api_key:
+        st.warning('Chat is unavailable until GEMINI_API_KEY is configured in the app secrets. The map, filters, and downloads remain available.')
     st.caption('Try “Find the top 5 prospecting candidates”, then “Explain why candidate 1 ranks first” or “Compare candidates 1 and 3”. Search changes update Map & shortlist. You can also ask about terrain groups, coverage, or two bounded regions.')
     st.caption('Questions and relevant search context (settings, candidate IDs, and clarification context) are sent to Gemini. Python calculates the results; there is no offline chat parser.')
-    st.markdown('[Methods, sources & evaluation ↗](https://e-yeh.github.io/Lunar_Prospector/#methods)')
     with st.form('question',clear_on_submit=True):
         question=st.text_area('Prospecting question',placeholder='Find the best spots',height=105)
         run=st.form_submit_button('Ask MoonScout',type='primary', disabled=not api_key)
