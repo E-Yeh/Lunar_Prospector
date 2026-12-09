@@ -307,3 +307,15 @@ raster layers retain their full footprint. LROC tiles are explicitly clipped at
 the footprint boundary, including tiles that straddle +/-50 degrees. Scientific
 color scales use the full survey samples so changing search bounds does not
 recolor the surrounding map. Manual map zoom and pan remain available.
+
+## Benchmark v2
+
+The adapted 32-case / 35-turn benchmark covers prospectivity search, analysis,
+conversation, limits, and red-team requests. Hosted results: 22 verified passes,
+5 failures, 2 provider errors, and 3 cases with incomplete intermediate-state
+capture. Offline fixtures passed 32/32; the always-search comparator passed 1/32.
+These are separate measurements, not helium-3 prediction accuracy.
+
+See [the evaluation protocol and failure cases](evaluations/README.md),
+[recorded hosted grades](eval-results/hosted-v2.json), and the portfolio evidence
+section. Application behavior was not changed in this benchmark update.
