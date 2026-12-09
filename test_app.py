@@ -192,7 +192,7 @@ class AutomaticSourceTests(unittest.TestCase):
                 self.assertEqual(fetch.call_count,9)
 
     # Run the generated Streamlit app, confirm automatic loading and absence
-    # of upload controls, then exercise a query and Methods-page navigation.
+    # of upload controls, then exercise chat, filters, and current-data exports.
     def test_automatic_app(self):
         import streamlit
         with patch('streamlit.download_button',wraps=streamlit.download_button) as downloads:
@@ -219,7 +219,15 @@ class AutomaticSourceTests(unittest.TestCase):
         data=at.session_state['data']
         expected=rank_sites(data,DEFAULT)
         np.testing.assert_allclose(at.dataframe[0].value['Prospectivity index'],expected.prospectivity_index.round(3))
-        self.assertEqual(at.sidebar.radio[0].options,['Explore','Methods & project'])
+        self.assertEqual(len(at.sidebar.radio),0)
+        self.assertTrue(any('https://e-yeh.github.io/Lunar_Prospector/#methods' in m.value for m in at.sidebar.markdown))
+        self.assertTrue(any(e.label=='Downloads & provenance' for e in at.expander))
+        assignments=pd.read_csv(io.StringIO(exports['Download terrain assignments (CSV)']))
+        self.assertEqual(len(assignments),len(data))
+        self.assertEqual(set(assignments.site_id),set(data.site_id))
+        settings=json.loads(exports['Download terrain settings (JSON)'])
+        self.assertEqual(settings['terrain_diagnostics'],data.attrs['terrain_diagnostics'])
+        self.assertEqual(settings['source_provenance'],at.session_state['provenance'])
         self.assertEqual(len(at.get('file_uploader')),0)
         at.secrets['GEMINI_API_KEY'] = 'test-only-key'
         at.run()
@@ -273,8 +281,7 @@ class AutomaticSourceTests(unittest.TestCase):
             self.assertEqual(at.session_state['plan'],previous)
             self.assertEqual(at.session_state['analyses'][-1]['action'],action)
         self.assertIn('recorded results',at.session_state['history'][-1][1])
-        # Verify the categorical map and Methods page use the same three-input
-        # fit, with each loaded sample accounted for in the group profiles.
+        # Verify the categorical map and exports use the same three-input fit.
         from core import TERRAIN_FEATURES, TERRAIN_GROUPS
         self.assertEqual(data.attrs['terrain_diagnostics']['features'],TERRAIN_FEATURES)
         self.assertEqual(data.cluster.nunique(),TERRAIN_GROUPS)
@@ -298,10 +305,17 @@ class AutomaticSourceTests(unittest.TestCase):
         self.assertEqual(fit.call_args.args[1],[[-50,-180],[50,180]])
         self.assertEqual(rectangle.call_args.args[0],[[-10.,-20.],[10.,20.]])
         self.assertEqual(overlay.call_args.kwargs['bounds'],[[-50.,-180.],[50.,180.]])
-        at.sidebar.radio[0].set_value('Methods & project').run()
+        # Empty search still permits provenance and full-terrain downloads.
+        for label,value in [('West',.1),('East',.2),('South',.1),('North',.2)]:
+            [widget for widget in at.number_input if widget.label==label][0].set_value(value)
+        [button for button in at.button if button.label=='Apply constraints'][0].click()
+        with patch('streamlit.download_button',wraps=streamlit.download_button) as downloads:
+            at.run()
         self.assertFalse(at.exception)
-        self.assertTrue(any(m.label=='K-means silhouette' for m in at.metric))
-        self.assertEqual(int(at.dataframe[0].value.samples.sum()),len(data))
+        empty_exports={call.args[0]:call.args[1] for call in downloads.call_args_list}
+        self.assertEqual(len(pd.read_csv(io.StringIO(empty_exports['Download shortlist (CSV)']))),0)
+        self.assertEqual(len(pd.read_csv(io.StringIO(empty_exports['Download terrain assignments (CSV)']))),len(data))
+        self.assertEqual(json.loads(empty_exports['Download query & provenance'])['plan']['west'],.1)
 
     # Simulate a source-loader connection error, then verify an error and retry
     # control appear with no loaded samples or substitute result table.

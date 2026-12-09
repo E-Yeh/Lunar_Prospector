@@ -14,5 +14,5 @@ if ('IntersectionObserver' in window) {
       });
     });
   }, { rootMargin: '-15% 0px -55% 0px', threshold: 0 });
-  ['problem', 'system', 'demo', 'benchmark', 'next'].forEach(id => observer.observe(document.getElementById(id)));
+  ['problem', 'system', 'demo', 'benchmark', 'next', 'methods'].forEach(id => observer.observe(document.getElementById(id)));
 }
