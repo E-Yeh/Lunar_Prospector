@@ -1,0 +1,264 @@
+{
+  "recorded_at_utc": "2026-12-09T22:21:41.093467+00:00",
+  "reference_commit": "11a270aa0e978c20dae61b8dfc6edf033010f79a",
+  "scope": "Static full-survey snapshot; app exports use the currently loaded session data.",
+  "python": "3.12.16",
+  "sklearn": "1.9.1",
+  "matplotlib": "3.11.2",
+  "source_sha256": {
+    "core.py": "49288e2863ca58f03d4d5e71ddebbc31cc4f4bbf4f33bb74c1ea129174ce84fa",
+    "rasters.py": "8e3906343218f53d75462f988c490d0c7e55e335472d22814c682a4c6f5c487f",
+    "export_methods.py": "ad385dc476c645f1efcb6653d4a416a6f48a82b4fdb2dfa6e98f48e0b9d2dacd"
+  },
+  "terrain_diagnostics": {
+    "features": [
+      "tio2",
+      "omat",
+      "solar_wind_exposure"
+    ],
+    "clustering_dimensions": 3,
+    "exposure_model": {
+      "name": "Flat-surface normalized geographic solar-wind exposure",
+      "version": "2.0",
+      "source": "https://doi.org/10.1016/j.icarus.2007.03.014",
+      "equation": "1; normalized to equatorial farside value",
+      "shielded_fraction": 0.25,
+      "synodic_month_days": 29.53,
+      "units": "dimensionless, 0 to 1",
+      "longitude_convention": "degrees east; 0=sub-Earth meridian, +/-180=farside",
+      "assumptions": [
+        "constant incident solar wind",
+        "complete shielding during fraction f",
+        "spherical Moon; zero axial tilt; constant local incidence factor"
+      ],
+      "excludes": [
+        "OMNI or other measured particle data",
+        "terrain and local magnetic shielding",
+        "soil exposure age, retention and saturation",
+        "helium-3 concentration"
+      ]
+    },
+    "groups": 6,
+    "seed": 530,
+    "n_init": 10,
+    "samples": 8997,
+    "silhouette_samples": 1500,
+    "scaler_mean": [
+      1.5786609041753101,
+      0.16650148567702608,
+      0.6584134844023312
+    ],
+    "scaler_scale": [
+      1.5262451652019533,
+      0.03103346197446893,
+      0.2445409838267179
+    ],
+    "kmeans_silhouette": 0.3605926982931093
+  },
+  "exposure_model": {
+    "name": "Flat-surface normalized geographic solar-wind exposure",
+    "version": "2.0",
+    "source": "https://doi.org/10.1016/j.icarus.2007.03.014",
+    "equation": "1; normalized to equatorial farside value",
+    "shielded_fraction": 0.25,
+    "synodic_month_days": 29.53,
+    "units": "dimensionless, 0 to 1",
+    "longitude_convention": "degrees east; 0=sub-Earth meridian, +/-180=farside",
+    "assumptions": [
+      "constant incident solar wind",
+      "complete shielding during fraction f",
+      "spherical Moon; zero axial tilt; constant local incidence factor"
+    ],
+    "excludes": [
+      "OMNI or other measured particle data",
+      "terrain and local magnetic shielding",
+      "soil exposure age, retention and saturation",
+      "helium-3 concentration"
+    ]
+  },
+  "prospectivity_model": {
+    "name": "Literature-based relative prospectivity index",
+    "version": "1.0",
+    "source": "https://doi.org/10.1016/j.icarus.2007.03.014",
+    "equation": "TiO2_wt_percent * F / OMAT; predictor from Eq. 5; F from Eq. 1",
+    "shielded_fraction": 0.25,
+    "normalization": "F=1 at equatorial farside; fixed globally, not per query",
+    "output": "relative prospectivity; not ppb, probability, or a 0-100 score",
+    "valid_inputs": "TiO2 2..15 wt%; 0 < OMAT <= 1; finite F in [0,1]",
+    "invalid_inputs": "index unavailable; no imputation or denominator epsilon",
+    "limitations": [
+      "WAC and Kaguya proxies are an adaptation, not a recalibration",
+      "small positive OMAT can dominate; no calibrated uncertainty",
+      "no terrain or magnetic shielding, soil age, retention, or saturation",
+      "not validated against independent helium-3 measurements"
+    ]
+  },
+  "source_provenance": [
+    {
+      "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N0450.IMG",
+      "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N0450.IMG",
+      "bytes": 145631208,
+      "sha256": "71987000fce8d03f49d8020b8c9dddefe293cd17988359d4c630f6b05db0e499",
+      "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+      "product": "WAC_TIO2_E350N0450.IMG",
+      "units": "wt%",
+      "native_resolution": "about 400 m/pixel",
+      "scale": 1.0,
+      "offset": 0.0
+    },
+    {
+      "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N1350.IMG",
+      "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N1350.IMG",
+      "bytes": 145609920,
+      "sha256": "f02bd49f8fd2281499b2f5d10aa0639a81e4cf4893345324afd8442a1bbebaf5",
+      "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+      "product": "WAC_TIO2_E350N1350.IMG",
+      "units": "wt%",
+      "native_resolution": "about 400 m/pixel",
+      "scale": 1.0,
+      "offset": 0.0
+    },
+    {
+      "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N2250.IMG",
+      "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N2250.IMG",
+      "bytes": 145609920,
+      "sha256": "031b1078163608b6b3472284e92a4016c7b3ab845d09e6e8e5758f19d8feb45c",
+      "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+      "product": "WAC_TIO2_E350N2250.IMG",
+      "units": "wt%",
+      "native_resolution": "about 400 m/pixel",
+      "scale": 1.0,
+      "offset": 0.0
+    },
+    {
+      "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N3150.IMG",
+      "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350N3150.IMG",
+      "bytes": 145609920,
+      "sha256": "2ee61c98dee1b0afd2f5a99c2e45696cbc2ff2e8bdc9da1ad2babd8b5e7e4dbf",
+      "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+      "product": "WAC_TIO2_E350N3150.IMG",
+      "units": "wt%",
+      "native_resolution": "about 400 m/pixel",
+      "scale": 1.0,
+      "offset": 0.0
+    },
+    {
+      "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S0450.IMG",
+      "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S0450.IMG",
+      "bytes": 145631208,
+      "sha256": "4a7ad0962328f07eb2495af72f4925c71171ffee47393d4542269558af622c5b",
+      "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+      "product": "WAC_TIO2_E350S0450.IMG",
+      "units": "wt%",
+      "native_resolution": "about 400 m/pixel",
+      "scale": 1.0,
+      "offset": 0.0
+    },
+    {
+      "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S1350.IMG",
+      "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S1350.IMG",
+      "bytes": 145609920,
+      "sha256": "0e0ef62d02b772fdb620e7ea7557a26b2b604fab14d172e32a45a3f8c00bc8d7",
+      "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+      "product": "WAC_TIO2_E350S1350.IMG",
+      "units": "wt%",
+      "native_resolution": "about 400 m/pixel",
+      "scale": 1.0,
+      "offset": 0.0
+    },
+    {
+      "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S2250.IMG",
+      "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S2250.IMG",
+      "bytes": 145609920,
+      "sha256": "94772a818f1c7e32249bebab77f0a9e6b65556e583d88ed08ff129adeab324a2",
+      "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+      "product": "WAC_TIO2_E350S2250.IMG",
+      "units": "wt%",
+      "native_resolution": "about 400 m/pixel",
+      "scale": 1.0,
+      "offset": 0.0
+    },
+    {
+      "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S3150.IMG",
+      "resolved_url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/WAC_TIO2/WAC_TIO2_E350S3150.IMG",
+      "bytes": 145609920,
+      "sha256": "7db0925d9b087a9ba64ae01206b989ffb6ae8565fc1043d034b8998b95cd7092",
+      "source_page": "https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2",
+      "product": "WAC_TIO2_E350S3150.IMG",
+      "units": "wt%",
+      "native_resolution": "about 400 m/pixel",
+      "scale": 1.0,
+      "offset": 0.0
+    },
+    {
+      "source_url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Lunar_MI_mineral_maps/4ppd/Lunar_Kaguya_MIMap_MineralDeconv_OpticalMaturityIndex_50N50S.tif",
+      "resolved_url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Lunar_MI_mineral_maps/4ppd/Lunar_Kaguya_MIMap_MineralDeconv_OpticalMaturityIndex_50N50S.tif",
+      "bytes": 2308623,
+      "sha256": "72bbbfeff8896474317fc32b12ed29fd6c5d961c62add3b80bd1be840066eb57",
+      "source_page": "https://astrogeology.usgs.gov/search/map/kaguya_lunar_multiband_imager_mi_derived_optical_maturity_omat_50n50s_512ppd_59mpp",
+      "product": "Kaguya MI Optical Maturity Index 50N50S",
+      "resolution": "Publisher-provided 4 ppd overview of the 512 ppd dataset",
+      "credit": "JAXA/SELENE; Lemelin et al. (2016)"
+    },
+    {
+      "sampling": "Nearest pixel at 2-degree grid centers; no missing values filled",
+      "valid_samples": 8997,
+      "excluded_samples": 3,
+      "coverage": "180W–180E, 50S–50N",
+      "quality_filter": "TiO2 0–15 wt%; OMAT 0–1"
+    }
+  ],
+  "plot_samples": 2000,
+  "plot_seed": 530,
+  "profiles": [
+    {
+      "cluster": "0",
+      "samples": 3087,
+      "mean_tio2": 1.0723955037333566,
+      "mean_omat": 0.15190583441175995,
+      "mean_exposure": 0.7961227748236096
+    },
+    {
+      "cluster": "1",
+      "samples": 881,
+      "mean_tio2": 5.718415747977007,
+      "mean_omat": 0.16135699967943581,
+      "mean_exposure": 0.4346824639190506
+    },
+    {
+      "cluster": "2",
+      "samples": 2103,
+      "mean_tio2": 1.0286125790999154,
+      "mean_omat": 0.19066113682089111,
+      "mean_exposure": 0.8816186515815148
+    },
+    {
+      "cluster": "3",
+      "samples": 501,
+      "mean_tio2": 1.1613111519765948,
+      "mean_omat": 0.2249979744116941,
+      "mean_exposure": 0.41965864978882306
+    },
+    {
+      "cluster": "4",
+      "samples": 290,
+      "mean_tio2": 1.1611255859506542,
+      "mean_omat": 0.08482542746812748,
+      "mean_exposure": 0.7273932334605903
+    },
+    {
+      "cluster": "5",
+      "samples": 2135,
+      "mean_tio2": 1.2988699765618568,
+      "mean_omat": 0.16329803710031285,
+      "mean_exposure": 0.3784181812884829
+    }
+  ],
+  "artifact_sha256": {
+    "plot-samples.csv": "a1d1d7f46a88eb32a7b37009f5999d3cd2dbe5cb79e9b6bb3379f3769cd60b19",
+    "terrain-assignments.csv": "cf3b2ce809b21414e650cef1d900ff069335d35177c2fa6183c013a292797210",
+    "terrain-profiles.csv": "c9ab7e9b76efa5796c50a5c6586daedfbf5f3250dbfbc484c3b7a6f17ca50d46",
+    "tio2-exposure.svg": "a1a62705febf2e4fcf662e431349e58fd7f598b05ce65074c344570cb4127ff6",
+    "tio2-omat.svg": "57ca5e851b5a66b8ee5fb366e8d12dbf90234d92e10f6f73a5784ee36af4d8db"
+  }
+}

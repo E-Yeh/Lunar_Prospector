@@ -116,7 +116,7 @@ map and chat tabs. The app now uses **Map & shortlist** and **Ask MoonScout**,
 sharing region filters and candidates. A single ranking, explicit units, and
 one exposure value make the outputs easier to distinguish. Automated tests verify
 state sharing and tab behavior; a follow-up usability study is still needed.
-The Codex development disclosure is retained on the Methods page.
+The Codex development disclosure and detailed methods are retained in the portfolio. The app links directly to that section.
 
 ### Verification and release status
 
@@ -154,7 +154,7 @@ Exposure can produce broad geographic divisions. Groups describe similarity in
 these three inputs, not established terrain classes or helium-3 levels. Their
 numeric labels and colors are arbitrary within the fit.
 
-**Methods & project** shows group counts, physical-unit means of all three inputs,
+The portfolio’s **Methods** section preserves group counts, physical-unit means of all three inputs,
 TiO2/OMAT and TiO2/exposure scatterplots using the same repeatable subset of up to
 2,000 samples, and silhouette evaluated on up to 1,500 samples. The 2D projections
 do not show the entire clustering space. Silhouette measures distance separation,
@@ -184,7 +184,7 @@ preserved. In-code comments explain preprocessing, evaluation, caching, and test
 | 4 | Three-input K-means, standardization, validation, and diagnostics. |
 | 8 | Explanations identify fit inputs and standardized space. |
 | 10, 13 | Two raster sources and versioned sample-cache rebuild. |
-| 15 | Single fit, map, shortlist, profiles, plots, exports, and Methods text. |
+| 15 | Single fit, map, shortlist, contextual help, and current-session exports. |
 | 18 | Real-source fit, cache migration, and Streamlit integration tests. |
 
 The notebook is the source of truth. Regenerate all four deployment modules:
@@ -203,7 +203,7 @@ python -m unittest -v test_app.GeographicExposureTests test_app.GeminiPlannerTes
 
 ## Queries
 
-Try `highest TiO2`, then `top 5`. Region and ranking controls adjust the retrieved candidates. Export the shortlist and provenance from Explore. Methods & project explains the workflow and shows source receipts.
+Try `Find the top 5 prospecting candidates`, then `Compare candidates 1 and 3`. Region and TiO2 controls adjust the retrieved candidates. The app’s Downloads & provenance expander provides the current shortlist/query and full terrain assignments/settings, even when the shortlist is empty. Detailed methods and source receipts are also preserved in the portfolio.
 
 All questions use the Gemini generateContent API with structured JSON output, followed by local plan validation. There is no Ollama service, engine toggle, or offline parser. The default model is `gemini-3.5-flash-lite`; configure `GEMINI_MODEL` server-side to use another Gemini structured-output-compatible model. The existing deterministic retrieval, K-means, ranking, and factual summary remain unchanged.
 
@@ -319,3 +319,29 @@ These are separate measurements, not helium-3 prediction accuracy.
 See [the evaluation protocol and failure cases](evaluations/README.md),
 [recorded hosted grades](eval-results/hosted-v2.json), and the portfolio evidence
 section. Application behavior was not changed in this benchmark update.
+
+
+## Portfolio methods snapshot
+
+The app now opens directly into Map & shortlist / Ask MoonScout. Its former
+Methods & project page is consolidated into `docs/index.html#methods`, with
+scientific assumptions, complete input rules, source credits, development
+disclosure, clustering plots, and profile/diagnostic downloads. The app retains
+concise interpretation help, Gemini processing disclosure, a portfolio link, and
+session-specific downloads. Ranking and routing logic are unchanged.
+
+Rebuild the static portfolio snapshot with:
+
+```powershell
+python -m pip install -r requirements-methods.txt
+python run_notebooks.py --check
+python export_methods.py
+```
+
+This exports all sampled assignments, physical-unit group means, the fixed plot
+subset, two SVG figures, and `docs/assets/methods/snapshot.json` with diagnostics,
+source receipts, library versions, and hashes. Charts use the same 2,000-sample
+subset; silhouette uses the fit’s separate fixed subset of up to 1,500 rows.
+These measure cluster structure, not helium-3 predictive accuracy. Commit the
+snapshot assets and the generated HTML together. Matplotlib is a documentation
+build dependency only. No Gemini requests are made by the snapshot exporter.

@@ -14,3 +14,6 @@
 @media(max-width:1050px){.workflow-grid{grid-template-columns:repeat(2,1fr)}.site-header nav{gap:12px}}
 @media(max-width:700px){.workflow-grid{grid-template-columns:1fr}.verification-stats{gap:12px}.verification-stats strong{font-size:26px}.verification-stats span{font-size:11px}.formula-card,.feedback-card{padding:20px}.site-header nav{flex-wrap:wrap;justify-content:flex-start;gap:10px 18px}.results-table th,.results-table td{padding:12px}.demo-route{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Portfolio methods snapshot. */
+.methods-plots{margin-top:26px}.methods-plots figure{margin:0;min-width:0}.methods-plots img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px}.methods-plots figcaption{font-size:13px;color:var(--muted);margin-top:12px}.methods-downloads{margin-top:24px}#methods{scroll-margin-top:100px}#methods .results-table td:last-child{white-space:normal}#methods p a{overflow-wrap:anywhere}
