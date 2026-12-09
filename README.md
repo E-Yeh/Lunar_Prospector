@@ -1,8 +1,8 @@
 # MoonScout â€” automatically loaded lunar prospecting
 
-For the 32-case agent benchmark, optional Inspect AI runner, scoring rules and
-commands, see [evaluations/README.md](evaluations/README.md). Evaluation tooling
-is separate from the application notebook; it changes no notebook cells.
+The portfolio lives in `docs/index.html`. Run `python verify_release.py` to reproduce
+the implementation checks and refresh `docs/assets/verification.json`. This repository
+does not yet report live-LLM task accuracy or independent helium-3 accuracy.
 
 The app loads all its scientific data itself. There are no file uploaders, local-path fields, import screens, or configurable source URLs.
 
@@ -34,47 +34,113 @@ A common 2-degree grid spans 180Wâ€“180E and 50Sâ€“50N. The app sample
 
 Atomic downloads include source URL, resolved URL, byte count and a locally calculated SHA-256 digest in `.data/`. The digest records downloaded content; it is not an independent publisher checksum. The sample cache is versioned. To refresh data, stop the server and remove `.data/` before restarting. Source URLs are fixed in code. Only successful complete downloads become cached files.
 
-StandardScaler and KMeans use TiO2, OMAT, and modeled solar-wind exposure, k=6, n_init=10, seed 530. Terrain groups appear on Leafmap and in the candidate table. Balanced ranking is a separate heuristic: 65% TiO2 percentile and 35% inverse-OMAT percentile. Neither is a measured helium-3 concentration. WAC values below 2 wt% are below its detection limit. There are no slope, landing safety or economics layers.
+StandardScaler and KMeans use TiO2, OMAT, and modeled solar-wind exposure, k=6, n_init=10, seed 530. Terrain groups appear on Leafmap and in the candidate table. The only ranking method is the literature-based relative prospectivity index below. It does not measure helium-3 concentration. There are no slope, landing safety or economics layers.
 
-## Modeled relative solar-wind exposure
+## Literature-based prospectivity
 
-MoonScout computes `solar_wind_exposure` at each valid raster sample using a
-**flat-surface geographic adaptation of Equation 4 in [Shukla et al. (2020)](https://doi.org/10.3390/rs12203350)**.
-This is a modeled, dimensionless monthly relative exposure index, not an
-observational dataset, measured particle flux, accumulated soil dose, or He-3 prediction.
-No OMNI downloads or additional dependencies are required.
+Open **Map & shortlist** to inspect ranked candidates, or use **Ask MoonScout** to ask
+for the best prospecting candidates. Both tabs share the same search state. For each eligible sample:
 
-Let `lambda` be latitude in radians, `a = abs(wrapped east longitude)` in radians,
-and `f = 0.20` the assumed completely shielded fraction of a 29.53-day orbit
-(5.906 days). Longitude zero is the sub-Earth meridian. Define:
+```text
+P = TiO2_wt_percent * F / OMAT
+F = geographic_exposure(latitude, longitude, shielded_fraction=0.25)
+```
+
+This uses the predictor in [Fa & Jin (2007), Equation 5](https://doi.org/10.1016/j.icarus.2007.03.014),
+with their Equation 1 geographic flux model: a completely shielded quarter of the
+orbit and normalization to the equatorial farside maximum. At the equatorial
+central nearside, F = 1 - sin(pi/4); at the equatorial farside, F = 1.
+The geometry is the same piecewise integral described below, evaluated at f=0.25.
+No arbitrary additive weights or query-specific percentile normalization enter P.
+
+**P is a relative prospectivity index, not ppb, a probability, or a 0–100 score.**
+MoonScout does not apply the paper's Apollo-fitted concentration regression.
+The use of newer WAC/Kaguya products is an experimental adaptation, not an
+independently validated recalibration. Small positive OMAT can dominate the
+ratio; uncertainty and a justified lower calibration boundary remain unresolved.
+There is no arbitrary denominator floor, concentration extrapolation, or clipping
+of large finite index values. No soil age, retention, saturation, local magnetic
+shielding, or terrain correction is modeled.
+
+### Input compatibility checked before implementation
+
+| Input | Evidence and treatment |
+| --- | --- |
+| TiO2 | The [LROC scientific abundance product](https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2) supplies wt%, not a fraction or browse intensity: 8 means 8 wt%. Its values below 2 wt% are set to 1 wt%. P therefore requires 2–15 wt%; below-detection values are unavailable, not evidence of low prospectivity. |
+| OMAT | The [Lemelin et al. (2016) product method](https://www.hou.usra.edu/meetings/lpsc2016/pdf/2994.pdf) uses Lucey's OMAT algorithm after correcting Kaguya reflectances toward Clementine. The downloaded raster is already OMAT; those reflectance corrections must not be applied again. Its scientific float32 band has scale 1 and offset 0. P requires finite 0 < OMAT <= 1; the upper limit is the existing prototype quality screen, not a proven regression calibration boundary. |
+| Exposure F | Computed from the existing east-positive lunar coordinates, 0° at the sub-Earth meridian, with fixed global normalization. It is modeled relative exposure, not measured particle flux or accumulated dose. |
+| Alignment | The existing paired 2-degree grid within 50 S–50 N is retained, using the publisher's 4 ppd OMAT overview. Products have different native resolutions; this does not reproduce the original study's Apollo sample calibration. |
+
+The reviewed cached grid contains 8,997 paired samples: 7,512 have TiO2 below
+detection; 17 have zero OMAT (all also below the TiO2 detection limit). There are
+1,485 usable index values. Zero OMAT is explicitly rejected even if future data
+pair it with detectable TiO2. Invalid values produce NaN plus a
+`prospectivity_status`, never zero, infinity, or an imputed measurement. If more
+than one exclusion applies, the status records the first reason (TiO2 before OMAT).
+Filtering does not alter the underlying sample population or recompute index normalization.
+
+### One exposure model and one ranking method
+
+`prospectivity_index`, `solar_wind_exposure`, and `prospectivity_status` identify
+the raw index, its modeled F input, and any exclusion reason. Map colors, candidate
+explanations, exports, and terrain features now use the same f=0.25 exposure.
+The previous percentile score, ranking selector, and adjustable-weight experiments
+have been removed. Older ranking priorities fail validation rather than silently
+switching objectives. Session policy version 11 clears stale fitted data and plans.
+
+Let `lambda` be latitude, `a = abs(wrapped east longitude)`, both in radians,
+and `f = 0.25`. Longitude zero is the sub-Earth meridian:
 
 ```text
 G(a,f) = 2 + sin(a - pi*f) - sin(a + pi*f),  a <= pi*(0.5-f)
        = 1 + sin(a - pi*f),                 pi*(0.5-f) < a < pi*(0.5+f)
        = 2,                               a >= pi*(0.5+f)
-exposure = cos(lambda) * G(a,f) / 2
+F = cos(lambda) * G(a,f) / 2
 ```
 
-The constant incoming-flux and local-incidence factors cancel when normalized
-to the equatorial farside maximum. Unlike the paper's terrain-dependent model,
-this implementation assumes a spherical surface with a constant incidence factor,
-zero axial tilt, constant solar wind, and complete shielding during the chosen
-orbital fraction. `f=0.20` is a scenario from the paper's tested range, not a measured
-or fitted value. The function accepts `0 <= f <= 0.5` for sensitivity tests.
+F = 1 at the equatorial farside, approximately 0.292893 at the equatorial
+central nearside, and 0.5 at 60° latitude on the farside. The geographic function
+accepts other shielded fractions for numerical checks; the application fixes f=0.25.
+The exposure assumption is modeled, not observed or fitted from these rasters.
 
-Reference values with `f=0.20`: equatorial central nearside = approximately
-0.412215; equatorial farside = 1; 60-degree-latitude farside = 0.5. Larger values
-mean greater exposure under these assumptions. This is not the fraction of all
-incoming particles retained in soil. Terrain, local magnetic shielding, exposure
-age, retention, saturation, and historical solar-wind changes are not modeled.
+The map defaults to the prospectivity layer, with unavailable index cells
+transparent and LROC imagery at 25% opacity so the scientific overlay is visible.
+Other surface layers are available for inspection; changing them never changes
+the ranking. Numbered table rows match markers. CSV/JSON exports include full
+precision, source provenance, the formula, and exposure assumptions.
 
-Select **Modeled solar-wind exposure** in Surface layer, or **exposure** in Rank by.
-The map uses a fixed 0â€“1 color scale. Try `highest solar wind exposure`, then
-`top 5`; current geographic and TiO2 constraints remain in effect. Measured flux,
-exposure thresholds, time-dependent requests, and He-3 estimates remain unsupported.
-The shortlist, marker popups, and explanations include the index. CSV exports
-include the model source, version, and shielding fraction; JSON provenance includes
-all assumptions separately from the downloaded raster receipts.
+### Feedback and layout
+
+Feedback described the outputs and layout as confusing and suggested separate
+map and chat tabs. The app now uses **Map & shortlist** and **Ask MoonScout**,
+sharing region filters and candidates. A single ranking, explicit units, and
+one exposure value make the outputs easier to distinguish. Automated tests verify
+state sharing and tab behavior; a follow-up usability study is still needed.
+The Codex development disclosure is retained on the Methods page.
+
+### Verification and release status
+
+This revision starts from GitHub main `55bc9c21f5f4ec44eac46aec3d471aa2d391f3fb`.
+The portfolio documents this local update and explicitly marks publication as
+pending. GitHub links follow current main; the existing hosted app and December 2
+video can still show the earlier version until deployment and a new recording.
+
+```powershell
+python run_notebooks.py --check
+python verify_release.py
+```
+
+The verification record contains source hashes, individual checks, source receipts,
+and input counts. Tests cover analytic values, orbital quadrature, bad inputs,
+stable ties, validation of the sole ranking, clustering, mocked provider failures,
+chat analyses, and the real-data Streamlit flow and exports. The mathematical
+reference baseline is a correctness oracle, not another user-selectable score.
+The benchmark is not a live-LLM or geological accuracy evaluation.
+
+The reviewed grid has 1,485 usable index values. Its leading candidate is L04452
+(1°N, 85°E), P=59.2076. Site IDs identify sampled grid centers, not deposits.
+Independent helium-3 measurements are still needed before claiming predictive
+accuracy; small-OMAT sensitivity and sparse sampling remain important limitations.
 
 ## Terrain clustering
 
@@ -97,8 +163,9 @@ not geological accuracy or helium-3 predictive performance.
 The fit runs once per session on all valid source samples. Query filters do not
 refit groups. CSV exports include inputs and terrain labels; JSON includes the
 feature list, scaler parameters, seed, group count, diagnostics, and exposure
-assumptions. Balanced ranking remains 65% TiO2 percentile plus 35% inverse-OMAT
-percentile. Exposure ranking remains an explicit alternative.
+assumptions. Terrain groups use the same f=0.25 exposure as the index; this can
+change their labels relative to the prior exposure assumption. Group IDs never
+enter the prospectivity formula.
 
 Sample cache version 3 rebuilds older sampled tables from the nine required
 source rasters, reusing valid cached downloads. This restores the TiO2/OMAT
@@ -202,30 +269,20 @@ The former individual notebooks were moved to a workspace backup outside the del
 
 ## Chat analysis
 
-Chat can compare visible candidate ranks or site IDs, explain ranking contributions,
-test balanced-score weights, describe terrain groups, compare two bounded regions,
-report coverage limits, and recap recorded analyses. Gemini selects a validated
-operation; Python computes the numeric evidence. Ambiguous selections prompt a
-clarification, and a reply such as "1 and 3" retains the original intent. Cancel
-clarification starts fresh; Clear conversation also clears recorded analyses.
+In **Ask MoonScout**, try "Find the top 5 prospecting candidates", "Compare
+candidates 1 and 3", "Explain why candidate 1 ranks first", "Explain terrain
+groups", "Report coverage", or "Summarize this session". Search changes update
+the shared map and shortlist. Candidate comparisons refer to its visible ranks.
 
-Try "Compare candidates 1 and 3", "Why is candidate 1 first?", "Test ranking
-sensitivity", "Explain terrain groups", "Compare the current and previous regions",
-"Report coverage limitations", and "Summarize this session". Region comparisons
-need two explicit bounding boxes or existing current/previous search regions.
+Gemini selects an allowlisted action; Python validates its parameters and computes
+the evidence. Ambiguous references prompt clarification without changing the map.
+Unsupported measurements, ranking methods, formulas, or weight experiments are
+rejected. The app does not silently ignore unsupported constraints. Exact helium-3
+concentration and landing safety remain outside its available evidence.
 
-Analysis does not change map settings. Sensitivity varies TiO2 versus inverse-OMAT
-weights using global percentiles and the existing region/filter, with zero exposure
-weight. The default tested TiO2 weights are 0, .25, .5, .65, .75, and 1. Terrain
-profiles use all valid regional samples before the TiO2 filter. Coverage counts
-2-degree grid centers, not lunar surface area; missing paired values cannot be
-attributed to an individual source from the retained table. Summaries recap the
-latest ten completed searches/analyses from this session with their settings.
-
-Notebook cells 6, 8, 15, and 18 contain the router, calculations, UI/state handling,
-and tests respectively. Run `python -m unittest -v test_app.ChatAnalysisTests` for
-numerical/dispatch checks. The existing Inspect search benchmark still tests the
-search-only planner; it does not measure the new chat router's live analysis quality.
+API keys stay server-side. Source failures show an explicit retry; provider errors
+preserve the current results. Tests use mocked API responses rather than spending
+credits or claiming to measure live Gemini behavior.
 
 
 ## LROC imagery overlay

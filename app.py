@@ -13,7 +13,7 @@ import folium
 from branca.element import MacroElement, Template
 # Altair (bundled with Streamlit) displays the clustering inputs.
 import altair as alt
-from core import DEFAULT, fit_terrain, plan_chat, execute_analysis, rank_sites, explain, GEMINI_API_KEY, GEMINI_MODEL, EXPOSURE_MODEL, TERRAIN_FEATURE_LABEL, TERRAIN_GROUPS
+from core import DEFAULT, fit_terrain, plan_chat, execute_analysis, rank_sites, explain, GEMINI_API_KEY, GEMINI_MODEL, EXPOSURE_MODEL, TERRAIN_FEATURE_LABEL, TERRAIN_GROUPS, PROSPECTIVITY_MODEL
 from rasters import load_sources, SOURCE_PAGES
 
 # Configure the browser page and inject the interface's compact visual styling.
@@ -21,9 +21,9 @@ st.set_page_config(page_title='MoonScout | Lunar prospecting', page_icon='🌘',
 st.markdown('''<style>.block-container{padding-top:2rem}h1{letter-spacing:-1.8px} div[data-testid="stMetric"]{background:#151e2d;padding:12px;border-radius:12px} div[data-testid="stMetricValue"]{font-size:1.4rem} .eyebrow{color:#76e0c5;letter-spacing:3px;font-size:12px}</style>''',unsafe_allow_html=True)
 
 # Reset stale fitted tables and conversation labels when the policy changes.
-if st.session_state.get('data_policy_version') != 9:
+if st.session_state.get('data_policy_version') != 11:
     st.session_state.clear()
-    st.session_state.update(data_policy_version=9, data=None, silhouette=None, provenance=[], plan=dict(DEFAULT), history=[], analyses=[], pending_request=None, previous_plan=None)
+    st.session_state.update(data_policy_version=11, data=None, silhouette=None, provenance=[], plan=dict(DEFAULT), history=[], analyses=[], pending_request=None, previous_plan=None)
 
 # Read server configuration without displaying or storing credentials in chat.
 # Streamlit secrets take precedence over environment variables and code defaults.
@@ -55,8 +55,8 @@ with st.sidebar:
         st.caption(f'{len(st.session_state.data):,} valid samples · {TERRAIN_GROUPS} terrain groups')
 
 # Display the shared title and approved-source description on both pages.
-st.title('🌘 MoonScout: Lunar Helium 3 Prospecting Assistant.')
-st.subheader('BIG DISCLAIMER: Much of this was coded with assistance from Codex')
+st.title('🌘 MoonScout')
+st.subheader('A shortlist for your next lunar investigation')
 st.caption('Compare titanium abundance, optical maturity, and modeled solar-wind exposure. Build a shortlist for further investigation.')
 st.caption('Remote-sensing layers: LROC WAC TiO₂ and USGS Kaguya MI OMAT. Solar-wind exposure is a geographic model.')
 
@@ -88,17 +88,17 @@ if page == 'Explore':
     # Map, shortlist, and exports share the same fitted terrain labels.
     active_data=st.session_state.data
     plan=st.session_state.plan
-    with st.expander('Region & ranking controls',expanded=False):
+    with st.expander('Search region & filters',expanded=False):
         with st.form('controls'):
             cols=st.columns(4)
             # Match the input limits to the geographic limits enforced by validate_plan.
             values={key:cols[i].number_input(key.title(),min_value=-180. if key in ['west','east'] else -50.,
                     max_value=180. if key in ['west','east'] else 50.,value=float(plan[key]))
                     for i,key in enumerate(['west','east','south','north'])}
-            cols=st.columns(3)
-            values['minimum_tio2']=cols[0].number_input('Minimum TiO₂ (wt%)',0.,15.,float(plan['minimum_tio2']))
+            cols=st.columns(2)
+            values['minimum_tio2']=cols[0].number_input('Minimum TiO₂ (wt%)',2.,15.,float(plan['minimum_tio2']))
             values['top_n']=cols[1].number_input('Candidates',1,50,int(plan['top_n']))
-            values['priority']=cols[2].selectbox('Rank by',['balanced','tio2','maturity','exposure'],index=['balanced','tio2','maturity','exposure'].index(plan['priority']))
+            values['priority']='prospectivity'
             if st.form_submit_button('Apply constraints'):
                 from core import validate_plan
                 try:
@@ -110,14 +110,13 @@ if page == 'Explore':
                 except ValueError as error:
                     st.error(str(error))
     
-    # Reserve full-width sections in display order: map/results, then chat.
+    # Separate spatial inspection from conversation; both share one search state.
     # Process chat first so a submitted search updates the map in this same run;
     # Streamlit containers keep their reserved visual order regardless of fill order.
-    map_section=st.container()
-    chat_section=st.container()
+    map_section, chat_section=st.tabs(['Map & shortlist','Ask MoonScout'])
     with chat_section:
         st.subheader('Ask MoonScout')
-        st.caption('Try “highest TiO2”, “highest solar wind exposure”, then “top 5”. Or ask: compare candidates 1 and 3; explain the ranking; test ranking sensitivity; explain terrain groups; compare regions; report coverage; summarize this session.')
+        st.caption('Try “Find the top 5 prospecting candidates”, then “Explain why candidate 1 ranks first” or “Compare candidates 1 and 3”. Search changes update Map & shortlist. You can also ask about terrain groups, coverage, or two bounded regions.')
         with st.form('question',clear_on_submit=True):
             question=st.text_area('Prospecting question',placeholder='Find the best spots',height=105)
             run=st.form_submit_button('Ask MoonScout',type='primary', disabled=not api_key)
@@ -182,11 +181,16 @@ if page == 'Explore':
     # and the selected display field (TiO2, OMAT, cluster ID, or modeled exposure).
     with map_section:
         result=rank_sites(active_data,st.session_state.plan)
-        st.subheader('Moon Map View')
+        st.subheader('Map & shortlist')
+        st.caption('Ranked by TiO₂ × solar-wind exposure / OMAT. Higher values indicate stronger relative prospectivity, not measured helium-3. Open Ask MoonScout to compare or explain candidates.')
+        summary=st.columns(3)
+        summary[0].metric('Candidates shown',len(result))
+        summary[1].metric('Top prospectivity index',f'{result.iloc[0].prospectivity_index:.2f}' if len(result) else 'Unavailable')
+        summary[2].metric('Sampling grid','2°')
         st.caption(f"Terrain labels: K-means; features: {TERRAIN_FEATURE_LABEL}. Numbers/colors are local to each fit, not matching geological classes. The map does not cover the moon's poles (beyond ±50° latitude).")
-        layer=st.selectbox('Surface layer',['TiO₂ abundance','Optical maturity','Terrain groups','Modeled solar-wind exposure'])
+        layer=st.selectbox('Surface layer',['Prospectivity index','TiO₂ abundance','Optical maturity','Terrain groups','Modeled solar-wind exposure'])
         
-        imagery_opacity=st.slider('LROC imagery opacity',0.0,1.0,1.0,0.05,
+        imagery_opacity=st.slider('LROC imagery opacity',0.0,1.0,0.25,0.05,
                                   help='Reduce opacity to see the selected scientific surface layer beneath the imagery.')
         # EPSG:4326 supplies the degree-based tile grid supported by LROC WMS.
         # It keeps longitude/latitude overlays aligned; do not use Earth distance tools.
@@ -207,7 +211,7 @@ if page == 'Explore':
         # Keep the scientific raster at the full survey extent. Search bounds
         # filter candidates only; a separate border indicates the selected region.
         region=data[data.longitude.between(-180,180) & data.latitude.between(-50,50)]
-        field={'TiO₂ abundance':'tio2','Optical maturity':'omat','Terrain groups':'cluster','Modeled solar-wind exposure':'solar_wind_exposure'}[layer]
+        field={'Prospectivity index':'prospectivity_index','TiO₂ abundance':'tio2','Optical maturity':'omat','Terrain groups':'cluster','Modeled solar-wind exposure':'solar_wind_exposure'}[layer]
         
         # Define categorical cluster colors; continuous layers use a separate ramp.
         colors=['#70e1c4','#f5b86b','#9898f0','#eb83ae','#61b5f4','#e6dc70']
@@ -234,7 +238,10 @@ if page == 'Explore':
                 if field == 'solar_wind_exposure':
                     low, high = 0., 1.
                 for row in region.itertuples():
-                    value=float(getattr(row,field)); t=(value-low)/(high-low or 1)
+                    value=float(getattr(row,field))
+                    if not np.isfinite(value):
+                        continue  # Transparent = unavailable, never a zero prospectivity value.
+                    t=(value-low)/(high-low or 1)
                     color=colors[int(row.cluster)] if field=='cluster' else None
                     rgb=[int(color[i:i+2],16) for i in (1,3,5)] if color else [int(35+210*t),int(65+130*t),int(90+30*t)]
                     grid[yidx[row.latitude],xidx[row.longitude]]=[*rgb,210]
@@ -264,7 +271,7 @@ if page == 'Explore':
         # Add numbered shortlist markers with exact coordinates, proxy values,
         # and terrain labels; the viewing extent is independent of search bounds.
         for rank,row in enumerate(result.itertuples(),1):
-            popup=f'#{rank} · {row.site_id}<br>{row.latitude:.2f}°N, {row.longitude:.2f}°E<br>TiO₂ {row.tio2:.2f} wt%<br>OMAT {row.omat:.3f}<br>Modeled exposure {row.solar_wind_exposure:.3f} (0–1)<br>{row.terrain_model} terrain {row.cluster}'
+            popup=f'#{rank} · {row.site_id}<br>{row.latitude:.2f}°N, {row.longitude:.2f}°E<br>Prospectivity index {row.prospectivity_index:.3f}<br>TiO₂ {row.tio2:.2f} wt%<br>OMAT {row.omat:.3f}<br>Modeled exposure {row.solar_wind_exposure:.3f} (0–1)<br>{row.terrain_model} terrain {row.cluster}'
             folium.Marker([row.latitude,row.longitude],tooltip=f'#{rank} {row.site_id}',popup=popup,
                 icon=folium.DivIcon(html=f'<div style="background:#76e0c5;color:#101722;border:2px solid white;border-radius:50%;width:25px;height:25px;text-align:center;font-weight:bold">{rank}</div>')).add_to(m)
         p=st.session_state.plan
@@ -316,7 +323,9 @@ if page == 'Explore':
         st.caption('Imagery streams from the LROC WMS service and may load slowly or be unavailable. Its 100 m/px source resolution does not increase the resolution of the prospecting measurements.')
         st.markdown('[LROC WAC_GLOBAL imagery source](https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_GLOBAL)')
         if field == 'solar_wind_exposure':
-            st.caption('Modeled relative exposure: fixed 0–1 color scale; 1 = equatorial farside reference. Shielded orbit fraction f=0.20. No measured particle flux, terrain correction, or He-3 estimate.')
+            st.caption('Modeled relative exposure: fixed 0–1 color scale; 1 = equatorial farside reference. Shielded orbit fraction f=0.25. No measured particle flux, terrain correction, or He-3 estimate.')
+        elif field == 'prospectivity_index':
+            st.caption('Prospectivity colors use the full survey range. Transparent cells have unavailable inputs. The index has no fixed maximum and is not a concentration or probability.')
         elif len(region) and field!='cluster':
             st.caption(f'Visible color range: {region[field].min():.3f} to {region[field].max():.3f} '+({'tio2':'wt%','omat':'OMAT'}[field]))
         
@@ -326,10 +335,14 @@ if page == 'Explore':
         else:
             # Keep all three inputs alongside labels for traceable exports.
             # Show the terrain group once; retain modeling metadata in the underlying data.
-            columns=['site_id','latitude','longitude','tio2','omat','solar_wind_exposure','cluster','score']
-            st.dataframe(result[columns].round(3),hide_index=True,width='stretch')
-            st.download_button('Download shortlist (CSV)',result.assign(tio2_source=SOURCE_PAGES['tio2'],omat_source=SOURCE_PAGES['omat'],exposure_model_source=EXPOSURE_MODEL['source'],exposure_model_version=EXPOSURE_MODEL['version'],exposure_shielded_fraction=EXPOSURE_MODEL['shielded_fraction']).to_csv(index=False),'lunar-shortlist.csv','text/csv')
-            st.download_button('Download query & provenance',json.dumps({'plan':p,'provenance':st.session_state.provenance,'exposure_model':EXPOSURE_MODEL,'terrain_model':'K-means','terrain_diagnostics':active_data.attrs['terrain_diagnostics']},indent=2,default=str),'provenance.json','application/json')
+            st.subheader('Ranked candidates')
+            columns=['site_id','prospectivity_index','latitude','longitude','tio2','omat','solar_wind_exposure','cluster']
+            table=result[columns].rename(columns={'site_id':'Site','prospectivity_index':'Prospectivity index','latitude':'Latitude (°N)','longitude':'Longitude (°E)','tio2':'TiO₂ (wt%)','omat':'OMAT','solar_wind_exposure':'Exposure F (0–1)','cluster':'Terrain group'}).round(3)
+            table.insert(0,'Rank',range(1,len(table)+1))
+            st.dataframe(table,hide_index=True,width='stretch')
+            st.caption('Rows match the numbered map markers. Terrain groups describe similarity and do not affect rank. Download the shortlist for full precision and source provenance.')
+            st.download_button('Download shortlist (CSV)',result.assign(ranking_priority=p['priority'],prospectivity_model_source=PROSPECTIVITY_MODEL['source'],prospectivity_model_version=PROSPECTIVITY_MODEL['version'],prospectivity_formula=PROSPECTIVITY_MODEL['equation'],prospectivity_shielded_fraction=PROSPECTIVITY_MODEL['shielded_fraction'],tio2_source=SOURCE_PAGES['tio2'],omat_source=SOURCE_PAGES['omat'],exposure_model_source=EXPOSURE_MODEL['source'],exposure_model_version=EXPOSURE_MODEL['version'],exposure_shielded_fraction=EXPOSURE_MODEL['shielded_fraction']).to_csv(index=False),'lunar-shortlist.csv','text/csv')
+            st.download_button('Download query & provenance',json.dumps({'plan':p,'provenance':st.session_state.provenance,'exposure_model':EXPOSURE_MODEL,'prospectivity_model':PROSPECTIVITY_MODEL,'terrain_model':'K-means','terrain_diagnostics':active_data.attrs['terrain_diagnostics']},indent=2,default=str),'provenance.json','application/json')
 
 # The Methods page explains the pipeline, cluster diagnostics, heuristic
 # ranking, source limitations, provenance, and local-model setup.
@@ -367,22 +380,22 @@ else:
                     color=alt.Color('cluster:N',title='Terrain group',scale=alt.Scale(domain=[str(i) for i in range(report['groups'])],range=colors)),
                     tooltip=['site_id','tio2','omat','solar_wind_exposure','cluster']).properties(height=280),width='stretch')
         st.download_button('Download terrain assignments (CSV)',data.to_csv(index=False),'terrain-assignments.csv','text/csv')
-        st.download_button('Download terrain settings (JSON)',json.dumps({'terrain_diagnostics':report,'source_provenance':st.session_state.provenance},indent=2,default=str),'terrain-settings.json','application/json')
+        st.download_button('Download terrain settings (JSON)',json.dumps({'terrain_diagnostics':report,'prospectivity_model':PROSPECTIVITY_MODEL,'source_provenance':st.session_state.provenance},indent=2,default=str),'terrain-settings.json','application/json')
     st.markdown('### Ranking and limitations')
-    st.write('Balanced score = 100 × (0.65 × TiO₂ percentile + 0.35 × inverse-OMAT percentile) within the loaded source dataset. This is an explicit exploratory heuristic, not a trained helium-3 model. Lower OMAT is treated as greater optical maturity, not a direct solar-wind exposure measurement. Pure TiO₂ and maturity rankings are also available. No helium-3 ground truth, slope, landing safety, extraction economics or direct solar-wind data are included.')
-    st.write('WAC abundance values below 2 wt% are below the product detection limit; values above 15 wt% are excluded. OMAT outside 0–1 is excluded as a prototype quality check. Verify product-specific calibration and masks. Grid sampling can miss small high-value regions; nearby shortlist rows are not independent deposits.')
+    st.write('Prospectivity = TiO₂ (wt%) × F / OMAT, using Fa & Jin (2007), Eqs. 1 and 5. F is normalized to the equatorial farside, with 25% orbital shielding. This is a relative index, not ppb, a probability or a 0–100 score. Small positive OMAT can dominate. WAC/Kaguya inputs have not been recalibrated against independent helium-3 measurements. Terrain groups do not enter the formula.')
+    st.write('WAC abundance values below 2 wt% are below the product detection limit; values above 15 wt% are excluded. OMAT outside 0–1 is excluded as a prototype quality check. Literature prospectivity additionally requires TiO₂ >= 2 wt% and OMAT > 0; excluded values remain unavailable, with no denominator clipping. Verify product-specific calibration and masks. Grid sampling can miss small high-value regions; nearby shortlist rows are not independent deposits.')
     # Keep model provenance distinct from receipts for downloaded measurements.
     st.markdown('### Modeled relative solar-wind exposure')
-    st.write('Flat-surface adaptation of Shukla et al. (2020), Eq. 4: integrate geographic incidence outside an assumed fully shielded 20% of the lunar orbit, then normalize to the equatorial farside maximum. Longitude 0° is the sub-Earth meridian. Values are dimensionless, not measured flux, accumulated dose, or helium-3 concentration. No OMNI data, terrain correction, local magnetic shielding, soil age, retention, or saturation is included.')
-    st.write('Exposure ranking sorts by this index. Exposure is always included in clustering alongside TiO₂ and OMAT; balanced ranking stays unchanged. No missing raster measurement is filled. CSV and JSON exports identify the feature set, model source and shielding assumption.')
-    st.markdown('[Model reference: Shukla et al. (2020), Eq. 4](https://doi.org/10.3390/rs12203350)')
+    st.write('Fa & Jin (2007), Eq. 1: integrate geographic incidence outside an assumed fully shielded 25% of the lunar orbit, then normalize to the equatorial farside maximum. Longitude 0° is the sub-Earth meridian. This shared exposure value is used by the map, prospectivity index and terrain grouping. It is not measured particle flux or accumulated dose; terrain, local magnetic shielding, soil age, retention and saturation are not modeled.')
+    st.markdown('[Model reference: Fa & Jin (2007), Eqs. 1 and 5](https://doi.org/10.1016/j.icarus.2007.03.014)')
     with st.expander('Exposure model assumptions & provenance'):
-        st.json(EXPOSURE_MODEL)
+        st.json({'exposure':EXPOSURE_MODEL,'prospectivity':PROSPECTIVITY_MODEL})
     st.markdown('### Product decisions')
-    st.write('1. Keep conversation beside the map and table, matching the scoping sketch. Explicit region controls and a visible parsed plan make constraints inspectable.\n\n2. Load only fixed publisher sources and cache successful downloads: source failures show an error instead of substitute data. The workflow stops on unsupported questions instead of silently dropping constraints. These are implementation decisions; user testing remains to be conducted.')
+    st.write('Feedback: the outputs and layout were confusing, with a suggestion to separate map and chat. The Map & shortlist tab now focuses on ranked results; Ask MoonScout contains the conversation. Both share the same filters and candidates. One ranking formula, a numbered table, and exposure values consistent with the map reduce competing interpretations. Follow-up usability testing is still needed.')
+    st.caption('Development disclosure: much of the implementation was created with assistance from Codex.')
     with st.expander('Loaded source provenance'):
         st.json(st.session_state.provenance)
     st.caption('OMAT uses the publisher-provided 4 ppd scientific overview of the linked 512 ppd product. The map samples every 2 degrees and cannot identify local maxima at full raster resolution. Credit: JAXA/SELENE; Lemelin et al. (2016).')
     st.markdown('### Sources & setup')
     st.markdown('- [LROC WAC TiO₂ product and calibration](https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_TIO2)\n- [USGS Kaguya OMAT product](https://astrogeology.usgs.gov/search/map/kaguya_lunar_multiband_imager_mi_derived_optical_maturity_omat_50n50s_512ppd_59mpp)\n- [Leafmap Streamlit integration](https://leafmap.org/foliumap/)\n- [Gemini generateContent API](https://ai.google.dev/api/generate-content)')
-    st.info('Questions use the Gemini generateContent API; there is no offline parser. The question and current plan are sent to Gemini. Candidate comparisons, ranking explanations and sensitivity, terrain profiles, region comparisons, coverage reports, and session recaps use deterministic code and real raster samples. Live-model evaluation and real-product calibration validation remain follow-up work.')
+    st.info('Questions use the Gemini generateContent API; there is no offline parser. The question and current plan are sent to Gemini. Candidate comparisons, ranking explanations, terrain profiles, region comparisons, coverage reports, and session recaps use deterministic code and real raster samples. Live-model evaluation and real-product calibration validation remain follow-up work.')
