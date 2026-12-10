@@ -1,18 +1,21 @@
 {
   "scope": "Implementation checks; not live LLM performance or geological accuracy",
-  "recorded_at_utc": "2026-12-09T23:17:12.837502+00:00",
+  "recorded_at_utc": "2026-12-10T02:08:16.462331+00:00",
   "python": "3.12.16",
-  "base_commit": "e79aced8cb7a9666ef9d0d4683980b064767d30b",
+  "base_commit": "987395137d01aefbd0f6f68552d1e9a309609d4c",
   "source_sha256": {
-    "MoonScout.ipynb": "efc9d9dc10796e196b2a28ed562578b6f4aca3e29f864efe2d0d723135fc372e",
-    "core.py": "49288e2863ca58f03d4d5e71ddebbc31cc4f4bbf4f33bb74c1ea129174ce84fa",
-    "rasters.py": "8e3906343218f53d75462f988c490d0c7e55e335472d22814c682a4c6f5c487f",
-    "app.py": "6f99f70aa713a481e516bbd0fab641584c37a9f1d492d325458a3920ddbb67b3",
-    "test_app.py": "85dd1eab8d396796ab6607b8e817dfbad83ad89d422501c98ae7e0e99b2599ca",
+    "MoonScout.ipynb": "f5e7ebe3fdb4a0fa13e5a79abbaf82ecc250ef9046e03a9f53f83fed86255cc2",
+    "core.py": "f137b08d13e097bf56d0251c38a502c9f1eb41ac91058463e27e227e65e82b90",
+    "rasters.py": "f72ae0ccf11ffe71ff2067279e922785b48b869aa8e9312956e535a2e8c76aab",
+    "app.py": "7f541ab6482c4f7318a49cc2dd26701fca75f172b1889c1406346e3cb49071b4",
+    "test_app.py": "7158b2823fb85b3a43d9b7e2064a4259dc521b0c80eb066a78349ef1edec4af2",
     "requirements.txt": "ae46dc67ce9763935fdfe5630d6a29d46b93fd0b3dca9521f442ce4ef10ec62a",
-    "verify_release.py": "79417c02a44d816eb84a969e48ec4722a3c073b4c044832873808bead1189624"
+    "verify_release.py": "441150621883850ef6ce5ea809a573e3ed8aba4fe03248b22ca5d3cf1b63bc74",
+    "run.py": "6d67538b5de439ab47626570263fb261144d47fe8d966a561fccc7d99b04ea98",
+    "run_notebooks.py": "cb9b7c160b43899d5e10f582775d3f6b59b14c8d86781b97b9347cef25fc926f",
+    "test_source_workflow.py": "4929b1436a8e4e890e988c7487179711731f4030c6196f3217150faf6770918e"
   },
-  "tests_run": 29,
+  "tests_run": 32,
   "successful": true,
   "failures": 0,
   "errors": 0,
@@ -132,6 +135,18 @@
     },
     {
       "test": "test_app.TerrainClusteringTests.test_undefined_silhouette",
+      "status": "passed"
+    },
+    {
+      "test": "test_source_workflow.PythonSourceWorkflowTests.test_bad_python_is_reported_without_replacing_it",
+      "status": "passed"
+    },
+    {
+      "test": "test_source_workflow.PythonSourceWorkflowTests.test_direct_checks_do_not_read_notebook_or_overwrite_edits",
+      "status": "passed"
+    },
+    {
+      "test": "test_source_workflow.PythonSourceWorkflowTests.test_legacy_launcher_cannot_regenerate_modules",
       "status": "passed"
     }
   ],
@@ -258,8 +273,8 @@
         "sampling": "Nearest pixel at 2-degree grid centers; no missing values filled",
         "valid_samples": 8997,
         "excluded_samples": 3,
-        "coverage": "180W–180E, 50S–50N",
-        "quality_filter": "TiO2 0–15 wt%; OMAT 0–1"
+        "coverage": "180Wâ€“180E, 50Sâ€“50N",
+        "quality_filter": "TiO2 0â€“15 wt%; OMAT 0â€“1"
       }
     ]
   }

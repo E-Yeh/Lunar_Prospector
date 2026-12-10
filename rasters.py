@@ -1,7 +1,3 @@
-# GENERATED FROM MoonScout.ipynb. Edit the notebook, not this file.
-# MoonScout.ipynb cell 10
-# export: rasters.py
-
 # Import filesystem, concurrent download, hashing, HTTP, table, and raster/CRS
 # tools. Rasterio reads scientific pixels; Leafmap handles display in app.py.
 from pathlib import Path
@@ -34,7 +30,7 @@ OMAT_URL='https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Lunar_MI_mi
 TILES=[f'WAC_TIO2_E350{hem}{lon}.IMG' for hem in ['N','S'] for lon in ['0450','1350','2250','3150']]
 
 # CACHE uses the launcher-provided data directory, or a .data folder next
-# to the generated rasters.py file when no environment override is set.
+# to rasters.py when no environment override is set.
 CACHE=Path(os.environ.get('MoonScout_DATA_DIR', str(Path(__file__).parent/'.data')))
 
 # LOCK serializes source loading within this Python process; it is not
@@ -46,8 +42,6 @@ LOCK=threading.Lock()
 # Rebuild older sample tables from cached rasters to restore the current mask.
 VERSION=3
 
-# MoonScout.ipynb cell 11
-# export: rasters.py
 
 # download(url, name) returns a cached raster path and provenance receipt,
 # or downloads and validates the file before replacing the cached copy.
@@ -84,8 +78,6 @@ def download(url,name):
     receipt.write_text(json.dumps(meta,indent=2))
     return path,meta
 
-# MoonScout.ipynb cell 12
-# export: rasters.py
 
 # sample(ds, lon, lat) returns scaled nearest-pixel values for matching lunar
 # longitude/latitude arrays; uncovered or masked locations remain NaN.
@@ -112,8 +104,6 @@ def sample(ds,lon,lat):
             values[ids]=a.filled(np.nan).ravel()*ds.scales[0]+ds.offsets[0]
     return values
 
-# MoonScout.ipynb cell 13
-# export: rasters.py
 
 # load_sources(progress) returns a real sample DataFrame and provenance list.
 # The optional progress callback receives status strings; its default lambda

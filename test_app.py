@@ -1,7 +1,3 @@
-# GENERATED FROM MoonScout.ipynb. Edit the notebook, not this file.
-# MoonScout.ipynb cell 17
-# export: test_app.py
-
 # Import unittest assertions, failure simulation, the query/data helpers,
 # and Streamlit's AppTest runner. Tests use publisher data or explicit errors.
 import json
@@ -16,8 +12,6 @@ from core import DEFAULT, plan_query, PLAN_SCHEMA
 import numpy as np
 from core import geographic_exposure, rank_sites
 
-# MoonScout.ipynb cell 18
-# export: test_app.py
 
 
 # api_response creates only an API-protocol fixture containing query settings;
@@ -191,7 +185,7 @@ class AutomaticSourceTests(unittest.TestCase):
                 self.assertTrue(again.equals(rebuilt))
                 self.assertEqual(fetch.call_count,9)
 
-    # Run the generated Streamlit app, confirm automatic loading and absence
+    # Run the Streamlit app, confirm automatic loading and absence
     # of upload controls, then exercise chat, filters, and current-data exports.
     def test_automatic_app(self):
         import streamlit
@@ -528,10 +522,8 @@ class ChatAnalysisTests(unittest.TestCase):
         self.assertIn('compare candidates',body['systemInstruction']['parts'][0]['text'])
         self.assertEqual(result['ranks'],[1,2])
 
-# MoonScout.ipynb cell 19
-# export: test_app.py
 
-# Run unittest only when the generated test_app.py is executed directly;
+# Run unittest only when test_app.py is executed directly;
 # importing it for test discovery does not start another test run.
 
 

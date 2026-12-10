@@ -1,0 +1,40 @@
+{
+  "recorded_at_utc": "2026-12-10T02:07:52.700654+00:00",
+  "reference_commit": "987395137d01aefbd0f6f68552d1e9a309609d4c",
+  "scope": "Executable AST comparison before/after removing generated-file comments. Runtime code and existing tests are unchanged; launcher and notebook workflow are intentionally changed.",
+  "modules": {
+    "app.py": {
+      "executable_ast_unchanged": true,
+      "ast_sha256": "9b0eacc6be0306dfe4141892dac251ebde8654d8c5188e0cd4b83a37f46c39fb",
+      "before_sha256": "f774960357f37b937732ebde17644f2c3cfd9b1f2582c1fdad6838f357daefde",
+      "after_sha256": "7f541ab6482c4f7318a49cc2dd26701fca75f172b1889c1406346e3cb49071b4"
+    },
+    "core.py": {
+      "executable_ast_unchanged": true,
+      "ast_sha256": "c455a7c8442c19d3d58486a9a5b4e24882de8a94131c5f71277ed4f888be1556",
+      "before_sha256": "79e896f266d857af9a2fcbca3774556c5a1194ef169ae7ff2a17951ffcc7de53",
+      "after_sha256": "f137b08d13e097bf56d0251c38a502c9f1eb41ac91058463e27e227e65e82b90"
+    },
+    "rasters.py": {
+      "executable_ast_unchanged": true,
+      "ast_sha256": "089f994198261326f62e451ded3c788ae9c992e975f06663b45ac09c68609de3",
+      "before_sha256": "d3a077f83da104c752ca89d585c0183e13712b5132f37f796dcca13722a61dcb",
+      "after_sha256": "f72ae0ccf11ffe71ff2067279e922785b48b869aa8e9312956e535a2e8c76aab"
+    },
+    "test_app.py": {
+      "executable_ast_unchanged": true,
+      "ast_sha256": "006dcc4fe401e405397c205f3ac227f3acbd3a9003bb8a4b517b22802336866d",
+      "before_sha256": "41e026a54f37a192125bb85e9b3fa1bde1a542096f7d89a17660e1895392c0e5",
+      "after_sha256": "7158b2823fb85b3a43d9b7e2064a4259dc521b0c80eb066a78349ef1edec4af2"
+    }
+  },
+  "notebook_cells": 18,
+  "notebook_role": "Imports production functions; never generates modules.",
+  "notebook_validation": {
+    "code_cells_executed_in_order": 9,
+    "input": "Bundled real sampled-data snapshot",
+    "gemini_requests": 0,
+    "source_files_unchanged": true,
+    "execution": "Shared Python namespace with headless matplotlib; no Jupyter kernel used."
+  }
+}
