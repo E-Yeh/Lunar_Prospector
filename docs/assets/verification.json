@@ -1,152 +1,148 @@
 {
   "scope": "Implementation checks; not live LLM performance or geological accuracy",
-  "recorded_at_utc": "2026-12-10T02:08:16.462331+00:00",
+  "recorded_at_utc": "2026-12-10T04:05:15.204814+00:00",
   "python": "3.12.16",
-  "base_commit": "987395137d01aefbd0f6f68552d1e9a309609d4c",
+  "base_commit": "3643aa95caddb9c58f2e8c471ac6ef4de6149871",
   "source_sha256": {
-    "MoonScout.ipynb": "f5e7ebe3fdb4a0fa13e5a79abbaf82ecc250ef9046e03a9f53f83fed86255cc2",
+    "MoonScout.ipynb": "eea7eca690057c683d66840921cb599a6b1037438a482fbb14374439fff1bc7c",
     "core.py": "f137b08d13e097bf56d0251c38a502c9f1eb41ac91058463e27e227e65e82b90",
     "rasters.py": "f72ae0ccf11ffe71ff2067279e922785b48b869aa8e9312956e535a2e8c76aab",
     "app.py": "7f541ab6482c4f7318a49cc2dd26701fca75f172b1889c1406346e3cb49071b4",
-    "test_app.py": "7158b2823fb85b3a43d9b7e2064a4259dc521b0c80eb066a78349ef1edec4af2",
-    "requirements.txt": "ae46dc67ce9763935fdfe5630d6a29d46b93fd0b3dca9521f442ce4ef10ec62a",
-    "verify_release.py": "441150621883850ef6ce5ea809a573e3ed8aba4fe03248b22ca5d3cf1b63bc74",
-    "run.py": "6d67538b5de439ab47626570263fb261144d47fe8d966a561fccc7d99b04ea98",
-    "run_notebooks.py": "cb9b7c160b43899d5e10f582775d3f6b59b14c8d86781b97b9347cef25fc926f",
-    "test_source_workflow.py": "4929b1436a8e4e890e988c7487179711731f4030c6196f3217150faf6770918e"
+    "tests/test_app.py": "da2cc13f4a33471611c3bbfbe2f3dc4d2799b165a21e63d806eb066aea8bf0f5",
+    "tests/__init__.py": "6dfd10478580ae5c4c384ececcbff95df8016598ea85254a737e5033080a6190",
+    "requirements.txt": "96b9bd63669c78287b2942b575ee3edfd43f046dc8769a610fc66f84a1e16953",
+    "tools/verify_release.py": "a1b8b0adcfdbc5d102dd09741b0a8995821ea50ed2bbbea2646e1fecc1393d5e",
+    "tools/export_methods.py": "4f801affc6a8b9ba99a981eef54230b5e19b603ad5a9d50e68fadd54ee2a56d9",
+    "run.py": "56fcf989b079feab7c4fd638d8d7063cc9af07309195bf87a4ccb0167f2cfcdb"
   },
-  "tests_run": 32,
+  "tests_run": 31,
   "successful": true,
   "failures": 0,
   "errors": 0,
   "skipped": 0,
   "tests": [
     {
-      "test": "test_app.AutomaticSourceTests.test_automatic_app",
+      "test": "tests.test_app.AutomaticSourceTests.test_automatic_app",
       "status": "passed"
     },
     {
-      "test": "test_app.AutomaticSourceTests.test_old_cache_rebuilds_from_rasters",
+      "test": "tests.test_app.AutomaticSourceTests.test_old_cache_rebuilds_from_rasters",
       "status": "passed"
     },
     {
-      "test": "test_app.AutomaticSourceTests.test_source_failure_has_no_fallback",
+      "test": "tests.test_app.AutomaticSourceTests.test_source_failure_has_no_fallback",
       "status": "passed"
     },
     {
-      "test": "test_app.AutomaticSourceTests.test_sources_and_cache",
+      "test": "tests.test_app.AutomaticSourceTests.test_sources_and_cache",
       "status": "passed"
     },
     {
-      "test": "test_app.ChatAnalysisTests.test_comparison_and_clarification",
+      "test": "tests.test_app.ChatAnalysisTests.test_comparison_and_clarification",
       "status": "passed"
     },
     {
-      "test": "test_app.ChatAnalysisTests.test_ranking_explanation_preserves_data",
+      "test": "tests.test_app.ChatAnalysisTests.test_ranking_explanation_preserves_data",
       "status": "passed"
     },
     {
-      "test": "test_app.ChatAnalysisTests.test_router_protocol_and_clarification_context",
+      "test": "tests.test_app.ChatAnalysisTests.test_router_protocol_and_clarification_context",
       "status": "passed"
     },
     {
-      "test": "test_app.ChatAnalysisTests.test_summary_and_parameter_validation",
+      "test": "tests.test_app.ChatAnalysisTests.test_summary_and_parameter_validation",
       "status": "passed"
     },
     {
-      "test": "test_app.ChatAnalysisTests.test_terrain_regions_and_coverage",
+      "test": "tests.test_app.ChatAnalysisTests.test_terrain_regions_and_coverage",
       "status": "passed"
     },
     {
-      "test": "test_app.GeminiPlannerTests.test_diagnostic_fields_cannot_echo_credentials",
+      "test": "tests.test_app.GeminiPlannerTests.test_diagnostic_fields_cannot_echo_credentials",
       "status": "passed"
     },
     {
-      "test": "test_app.GeminiPlannerTests.test_followup_and_request",
+      "test": "tests.test_app.GeminiPlannerTests.test_followup_and_request",
       "status": "passed"
     },
     {
-      "test": "test_app.GeminiPlannerTests.test_gemini_blocked_and_malformed_candidates",
+      "test": "tests.test_app.GeminiPlannerTests.test_gemini_blocked_and_malformed_candidates",
       "status": "passed"
     },
     {
-      "test": "test_app.GeminiPlannerTests.test_invalid_model_results",
+      "test": "tests.test_app.GeminiPlannerTests.test_invalid_model_results",
       "status": "passed"
     },
     {
-      "test": "test_app.GeminiPlannerTests.test_missing_key_and_empty_question",
+      "test": "tests.test_app.GeminiPlannerTests.test_missing_key_and_empty_question",
       "status": "passed"
     },
     {
-      "test": "test_app.GeminiPlannerTests.test_non_json_error_and_success_logging",
+      "test": "tests.test_app.GeminiPlannerTests.test_non_json_error_and_success_logging",
       "status": "passed"
     },
     {
-      "test": "test_app.GeminiPlannerTests.test_provider_failures",
+      "test": "tests.test_app.GeminiPlannerTests.test_provider_failures",
       "status": "passed"
     },
     {
-      "test": "test_app.GeminiPlannerTests.test_safe_authentication_diagnostics",
+      "test": "tests.test_app.GeminiPlannerTests.test_safe_authentication_diagnostics",
       "status": "passed"
     },
     {
-      "test": "test_app.GeographicExposureTests.test_against_orbital_integration",
+      "test": "tests.test_app.GeographicExposureTests.test_against_orbital_integration",
       "status": "passed"
     },
     {
-      "test": "test_app.GeographicExposureTests.test_continuity_range_and_shielding",
+      "test": "tests.test_app.GeographicExposureTests.test_continuity_range_and_shielding",
       "status": "passed"
     },
     {
-      "test": "test_app.GeographicExposureTests.test_invalid_inputs",
+      "test": "tests.test_app.GeographicExposureTests.test_invalid_inputs",
       "status": "passed"
     },
     {
-      "test": "test_app.GeographicExposureTests.test_reference_values_and_symmetry",
+      "test": "tests.test_app.GeographicExposureTests.test_reference_values_and_symmetry",
       "status": "passed"
     },
     {
-      "test": "test_app.GeographicExposureTests.test_removed_ranking_is_rejected",
+      "test": "tests.test_app.GeographicExposureTests.test_removed_ranking_is_rejected",
       "status": "passed"
     },
     {
-      "test": "test_app.ProspectivityTests.test_invalid_inputs_are_unavailable_not_zero_or_clipped",
+      "test": "tests.test_app.ProspectivityTests.test_invalid_inputs_are_unavailable_not_zero_or_clipped",
       "status": "passed"
     },
     {
-      "test": "test_app.ProspectivityTests.test_only_prospectivity_is_accepted",
+      "test": "tests.test_app.ProspectivityTests.test_only_prospectivity_is_accepted",
       "status": "passed"
     },
     {
-      "test": "test_app.ProspectivityTests.test_ranking_ties_and_invalid_exclusions",
+      "test": "tests.test_app.ProspectivityTests.test_ranking_ties_and_invalid_exclusions",
       "status": "passed"
     },
     {
-      "test": "test_app.ProspectivityTests.test_reference_values_and_global_scaling",
+      "test": "tests.test_app.ProspectivityTests.test_reference_values_and_global_scaling",
       "status": "passed"
     },
     {
-      "test": "test_app.TerrainClusteringTests.test_group_count_and_invalid_inputs",
+      "test": "tests.test_app.PythonSourceWorkflowTests.test_bad_python_is_reported_without_replacing_it",
       "status": "passed"
     },
     {
-      "test": "test_app.TerrainClusteringTests.test_three_feature_fit_and_ranking",
+      "test": "tests.test_app.PythonSourceWorkflowTests.test_direct_checks_do_not_read_notebook_or_overwrite_edits",
       "status": "passed"
     },
     {
-      "test": "test_app.TerrainClusteringTests.test_undefined_silhouette",
+      "test": "tests.test_app.TerrainClusteringTests.test_group_count_and_invalid_inputs",
       "status": "passed"
     },
     {
-      "test": "test_source_workflow.PythonSourceWorkflowTests.test_bad_python_is_reported_without_replacing_it",
+      "test": "tests.test_app.TerrainClusteringTests.test_three_feature_fit_and_ranking",
       "status": "passed"
     },
     {
-      "test": "test_source_workflow.PythonSourceWorkflowTests.test_direct_checks_do_not_read_notebook_or_overwrite_edits",
-      "status": "passed"
-    },
-    {
-      "test": "test_source_workflow.PythonSourceWorkflowTests.test_legacy_launcher_cannot_regenerate_modules",
+      "test": "tests.test_app.TerrainClusteringTests.test_undefined_silhouette",
       "status": "passed"
     }
   ],
@@ -273,8 +269,8 @@
         "sampling": "Nearest pixel at 2-degree grid centers; no missing values filled",
         "valid_samples": 8997,
         "excluded_samples": 3,
-        "coverage": "180Wâ€“180E, 50Sâ€“50N",
-        "quality_filter": "TiO2 0â€“15 wt%; OMAT 0â€“1"
+        "coverage": "180W–180E, 50S–50N",
+        "quality_filter": "TiO2 0–15 wt%; OMAT 0–1"
       }
     ]
   }

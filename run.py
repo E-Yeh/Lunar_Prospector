@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ('app', 'core', 'rasters', 'test_app')
+MODULES = ('app', 'core', 'rasters')
 
 
 def check_sources(root=ROOT):
@@ -15,7 +15,9 @@ def check_sources(root=ROOT):
     for name in MODULES:
         if not (root / f'{name}.py').is_file():
             raise FileNotFoundError(f'Missing Python source: {name}.py')
-    paths = sorted(root.glob('*.py')) + sorted((root / 'evaluations').glob('*.py'))
+    paths = sorted(root.glob('*.py'))
+    for folder in ['tests', 'tools', 'evaluations']:
+        paths.extend(sorted((root / folder).glob('*.py')))
     for path in paths:
         compile(path.read_text(encoding='utf-8-sig'), str(path), 'exec')
     return paths

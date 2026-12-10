@@ -50,7 +50,7 @@ def main():
                 scorer_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                 source_provenance=provenance,results=results,summary=summary(results),
                 scope='Public behavior inferred from response, final controls and three-decimal table rows. Private routing JSON unavailable. Intermediate state gaps remain unscored. One recorded replay after pilots; not a repeated reliability estimate.')
-    destination=ROOT/'eval-results/hosted-v2.json'
+    destination=ROOT/'evaluations/results/hosted-v2.json'
     destination.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(report['summary'],indent=2))
 

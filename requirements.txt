@@ -7,3 +7,7 @@ scikit-learn>=1.5,<2
 numpy>=1.26,<3
 pandas>=2.2,<4
 requests>=2.32,<3
+
+# Portfolio figure generation and exploration notebook
+matplotlib>=3.8,<4
+jupyterlab>=4,<5

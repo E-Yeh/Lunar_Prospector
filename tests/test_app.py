@@ -1,6 +1,12 @@
 # Import unittest assertions, failure simulation, the query/data helpers,
 # and Streamlit's AppTest runner. Tests use publisher data or explicit errors.
 import json
+import hashlib
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
 import requests
 from types import SimpleNamespace
 import unittest
@@ -190,7 +196,7 @@ class AutomaticSourceTests(unittest.TestCase):
     def test_automatic_app(self):
         import streamlit
         with patch('streamlit.download_button',wraps=streamlit.download_button) as downloads:
-            at=AppTest.from_file(str(__import__('pathlib').Path(__file__).with_name('app.py')),default_timeout=120).run()
+            at=AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'),default_timeout=120).run()
         exports={call.args[0]:call.args[1] for call in downloads.call_args_list}
         metadata=json.loads(exports['Download query & provenance'])
         self.assertEqual(metadata['prospectivity_model']['shielded_fraction'],.25)
@@ -316,7 +322,7 @@ class AutomaticSourceTests(unittest.TestCase):
     # control appear with no loaded samples or substitute result table.
     def test_source_failure_has_no_fallback(self):
         with patch('rasters.load_sources',side_effect=ConnectionError('Source unavailable')):
-            at=AppTest.from_file(str(__import__('pathlib').Path(__file__).with_name('app.py')),default_timeout=120).run()
+            at=AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'),default_timeout=120).run()
         self.assertFalse(at.exception)
         self.assertIsNone(at.session_state['data'])
         self.assertEqual(len(at.dataframe),0)
@@ -592,5 +598,37 @@ class ProspectivityTests(unittest.TestCase):
                 validate_plan(dict(DEFAULT,priority=priority))
         with patch('core.requests.post',return_value=api_response(DEFAULT)):
             self.assertEqual(plan_query('best candidates',DEFAULT,api_key='fixture'),DEFAULT)
+
+class PythonSourceWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        shutil.copyfile(Path(__file__).resolve().parents[1]/'run.py', self.root/'run.py')
+        for name in ['app', 'core', 'rasters']:
+            (self.root/f'{name}.py').write_text('DIRECT_EDIT = 530\nraise RuntimeError("syntax check must not execute modules")\n')
+        (self.root/'MoonScout.ipynb').write_text('This is not an export source.')
+
+    def hashes(self):
+        return {p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in self.root.iterdir() if p.is_file()}
+
+    def check(self, launcher):
+        return subprocess.run([sys.executable,str(self.root/launcher),'--check'],cwd=self.root,
+                              capture_output=True,text=True)
+
+    def test_direct_checks_do_not_read_notebook_or_overwrite_edits(self):
+        before=self.hashes()
+        result=self.check('run.py')
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(self.hashes(),before)
+
+    def test_bad_python_is_reported_without_replacing_it(self):
+        (self.root/'core.py').write_text('def broken(:\n')
+        before=self.hashes()
+        result=self.check('run.py')
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn('SyntaxError',result.stderr)
+        self.assertEqual(self.hashes(),before)
+
 
 if __name__=='__main__': unittest.main()
