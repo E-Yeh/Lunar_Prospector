@@ -1,7 +1,7 @@
 """Run Python-source checks and write an auditable portfolio verification record.
 
 This is implementation verification, not a live-LLM or helium-3 accuracy benchmark.
-Run from the repository root after installing requirements.txt.
+Run python -m tools.verify_release from the repository root after installing requirements.txt.
 """
 import hashlib
 import json
@@ -12,7 +12,7 @@ import subprocess
 import unittest
 from datetime import datetime, timezone
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class RecordedResult(unittest.TextTestResult):
@@ -53,14 +53,12 @@ def main():
                                            stderr=subprocess.DEVNULL).strip()
     except (OSError, subprocess.CalledProcessError):
         revision = None
-    suite = unittest.TestSuite([
-        unittest.defaultTestLoader.discover(str(ROOT), pattern='test_app.py'),
-        unittest.defaultTestLoader.discover(str(ROOT), pattern='test_source_workflow.py'),
-    ])
+    suite = unittest.defaultTestLoader.discover(str(ROOT/'tests'), pattern='test_*.py',
+                                                top_level_dir=str(ROOT))
     result = unittest.TextTestRunner(verbosity=2, resultclass=RecordedResult).run(suite)
     tracked_sources = ['MoonScout.ipynb', 'core.py', 'rasters.py', 'app.py',
-                       'test_app.py', 'requirements.txt', 'verify_release.py',
-                       'run.py', 'run_notebooks.py', 'test_source_workflow.py']
+                       'tests/test_app.py', 'tests/__init__.py', 'requirements.txt',
+                       'tools/verify_release.py', 'tools/export_methods.py', 'run.py']
     report = {
         'scope': 'Implementation checks; not live LLM performance or geological accuracy',
         'recorded_at_utc': datetime.now(timezone.utc).isoformat(),

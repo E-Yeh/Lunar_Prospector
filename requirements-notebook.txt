@@ -1,2 +1,0 @@
--r requirements-methods.txt
-jupyterlab>=4,<5

@@ -1,15 +1,40 @@
-# MoonScout â€” automatically loaded lunar prospecting
+# MoonScout — automatically loaded lunar prospecting
 
 The Python files are the source of truth: edit `app.py`, `core.py`, and
 `rasters.py` directly. `MoonScout.ipynb` is a smaller exploration and explanation
 notebook that imports those modules; it does not generate application code.
 
-The portfolio lives in `docs/index.html`. Run `python verify_release.py` to reproduce
+The portfolio lives in `docs/index.html`. Run `python -m tools.verify_release` to reproduce
 the implementation checks and refresh `docs/assets/verification.json`. The
 [32-case hosted benchmark](evaluations/README.md) reports observed application
 behavior separately. Independent helium-3 predictive accuracy has not been measured.
 
 The app loads all its scientific data itself. There are no file uploaders, local-path fields, import screens, or configurable source URLs.
+
+## Start here
+
+For the application, read `app.py` → `core.py` → `rasters.py`. For a guided
+explanation, open `MoonScout.ipynb`. For the final submission, start with the
+[portfolio](https://e-yeh.github.io/Lunar_Prospector/).
+
+| Location | Purpose |
+| --- | --- |
+| `app.py` | Streamlit map, chat, controls, and downloads. |
+| `core.py` | Exposure, prospectivity, K-means, Gemini routing, and analysis. |
+| `rasters.py` | Scientific source downloads, sampling, cache, and provenance. |
+| `MoonScout.ipynb` | Exploration and explanation using the production functions. |
+| `run.py` | Check Python syntax, run all tests, or launch Streamlit. |
+| `tests/test_app.py` | Application, numerical, provider, and source-workflow tests. |
+| `evaluations/` | Behavioral benchmark cases, protocol, observations, and evaluator. |
+| `evaluations/results/` | Preserved hosted, fixture, and baseline result records. |
+| `tools/` | Verification reporting and portfolio dataset/figure generation. |
+| `docs/` | Portfolio, video, diagram, scientific snapshot, and verification report. |
+| `requirements.txt` | One dependency list for the app, tools, and notebook. |
+
+The [prepared dataset](docs/assets/methods/terrain-assignments.csv) and
+[snapshot documentation](docs/assets/methods/snapshot.json) support reproduction
+without downloading the original rasters. The notebook recomputes from the
+source fields. The detailed scientific methods and configuration follow below.
 
 ## Run
 
@@ -18,6 +43,12 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python -m streamlit run app.py
 ```
+
+On Linux/Codespaces or macOS, create the environment with `python -m venv .venv`,
+then use `.venv/bin/python -m pip install -r requirements.txt` and
+`.venv/bin/python -m streamlit run app.py` instead of the Windows paths above.
+The shared requirements include JupyterLab and Matplotlib for exploration and
+portfolio generation; the Streamlit entry point remains `app.py`.
 
 Open http://localhost:8501. First launch downloads about 1.2 GB into `.data/` beside the app. Allow several minutes and sufficient disk space. Later launches reuse cached source files and a sampled-data cache. The server needs outbound HTTPS access to the publisher endpoints. A failed load shows an error and retry button; it never substitutes generated data.
 
@@ -28,14 +59,14 @@ Open http://localhost:8501. First launch downloads about 1.2 GB into `.data/` be
 
 `rasters.py` downloads all eight WAC scientific PDS IMG abundance tiles from the LROC archive. The TIFFs under EXTRAS/BROWSE are 8-bit display products and are deliberately not used as wt% measurements. The IMG label identifies float32 TiO2 wt% values, about 400 m/pixel, and lunar projection metadata.
 
-For OMAT the app downloads the publisher's 4 ppd scientific overview of the same 50Nâ€“50S product from the USGS Astrogeology distribution:
+For OMAT the app downloads the publisher's 4 ppd scientific overview of the same 50N–50S product from the USGS Astrogeology distribution:
 https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Lunar_MI_mineral_maps/index.html
 
-This is real source data at lower resolution, not the 59 m/pixel full-resolution raster. The full-resolution product is 184320Ã—51200 float pixels (about 38 GB uncompressed). The app labels the overview resolution in the interface and provenance. Credit JAXA/SELENE and Lemelin et al. (2016).
+This is real source data at lower resolution, not the 59 m/pixel full-resolution raster. The full-resolution product is 184320×51200 float pixels (about 38 GB uncompressed). The app labels the overview resolution in the interface and provenance. Credit JAXA/SELENE and Lemelin et al. (2016).
 
 ## Processing and provenance
 
-A common 2-degree grid spans 180Wâ€“180E and 50Sâ€“50N. The app samples the nearest source pixel at grid centers, transforms coordinates using each raster's lunar CRS and handles longitude wrapping. It excludes missing or out-of-range samples (TiO2 0â€“15 wt%; OMAT 0â€“1). No missing measurement is fabricated or interpolated. This coarse overview cannot identify small local maxima or establish site suitability.
+A common 2-degree grid spans 180W–180E and 50S–50N. The app samples the nearest source pixel at grid centers, transforms coordinates using each raster's lunar CRS and handles longitude wrapping. It excludes missing or out-of-range samples (TiO2 0–15 wt%; OMAT 0–1). No missing measurement is fabricated or interpolated. This coarse overview cannot identify small local maxima or establish site suitability.
 
 Atomic downloads include source URL, resolved URL, byte count and a locally calculated SHA-256 digest in `.data/`. The digest records downloaded content; it is not an independent publisher checksum. The sample cache is versioned. To refresh data, stop the server and remove `.data/` before restarting. Source URLs are fixed in code. Only successful complete downloads become cached files.
 
@@ -125,17 +156,15 @@ The Codex development disclosure and detailed methods are retained in the portfo
 
 ### Verification and release status
 
-The Python-source migration was checked against commit
-`987395137d01aefbd0f6f68552d1e9a309609d4c`. Executable code in `app.py`, `core.py`,
-`rasters.py`, and the existing `test_app.py` is unchanged; only generated-file
-comments were removed. The migration changes authoring, launch, and verification
-workflows, not the app's interface, scoring, chat, or data behavior. See
-[`source-migration.json`](docs/assets/source-migration.json) for the AST comparison
-and file hashes. This local migration still needs to be committed and published.
+Application behavior is defined by `app.py`, `core.py`, and `rasters.py`.
+The repository cleanup moves supporting tools and tests without changing these
+three files. Implementation verification records their hashes alongside the
+individual checks. Historical benchmark and dataset snapshot records remain
+unchanged; their paths and hashes describe the versions used at the time.
 
 ```powershell
 python run.py --check
-python verify_release.py
+python -m tools.verify_release
 ```
 
 The verification record contains source hashes, individual checks, source receipts,
@@ -143,10 +172,11 @@ and input counts. Tests cover analytic values, orbital quadrature, bad inputs,
 stable ties, validation of the sole ranking, clustering, mocked provider failures,
 chat analyses, and the real-data Streamlit flow and exports. The mathematical
 reference baseline is a correctness oracle, not another user-selectable score.
-These 32 implementation checks include three source-workflow regressions. They
-are separate from the 32-case hosted benchmark and do not measure live-LLM or
+These 31 implementation checks include two source-workflow regressions.
+The obsolete launcher and its compatibility test were removed together. These
+checks are separate from the 32-case hosted benchmark and do not measure live-LLM or
 geological accuracy. The historical hosted results have not been rerun for this
-source-only migration.
+repository cleanup.
 
 The reviewed grid has 1,485 usable index values. Its leading candidate is L04452
 (1°N, 85°E), P=59.2076. Site IDs identify sampled grid centers, not deposits.
@@ -157,7 +187,7 @@ accuracy; small-OMAT sensitivity and sparse sampling remain important limitation
 
 K-means uses **TiO2, OMAT, and modeled solar-wind exposure** in every fit.
 StandardScaler centers each input and scales it to unit variance. The existing
-six groups (IDs 0â€“5), ten initializations, and random seed 530 are retained.
+six groups (IDs 0–5), ten initializations, and random seed 530 are retained.
 Coordinates influence clustering through exposure, not as additional inputs.
 
 Equal scaling is a modeling choice, not a scientific reliability weighting.
@@ -184,25 +214,11 @@ validity mask rather than inheriting earlier filtering. The restored sample
 population may change percentile ranks. Existing fitted session data resets
 when this version loads. Missing raster measurements are never filled.
 
-### Python implementation locations
-
-| File | Responsibility |
-| --- | --- |
-| `app.py` | Streamlit interface, map, chat, contextual help, and current-session exports. |
-| `core.py` | Exposure and prospectivity, K-means, Gemini routing, validation, and deterministic analysis. |
-| `rasters.py` | Publisher downloads, sampling, cache rebuild, and provenance. |
-| `test_app.py` | Numerical, provider-failure, real-source, and Streamlit integration checks. |
-| `test_source_workflow.py` | Direct Python edits remain intact when checking sources or using the legacy launcher. |
-| `run.py` | Check syntax, run tests, or launch the app without generating source files. |
-| `evaluations/` | Frozen behavioral benchmark, independent oracle, and evaluator tests. |
-| `export_methods.py` | Build the portfolio's static data and figures from the production functions. |
-| `MoonScout.ipynb` | Explore inputs, exposure, clustering, rankings, sensitivity, and recorded results by importing the production functions. |
-
 Full tests use publisher rasters and may download about 1.2 GB on a cold cache.
 Exposure numerical tests and mocked planner checks can run independently:
 
 ```text
-python -m unittest -v test_app.GeographicExposureTests test_app.GeminiPlannerTests
+python -m unittest -v tests.test_app.GeographicExposureTests tests.test_app.GeminiPlannerTests
 ```
 
 ## Queries
@@ -213,7 +229,7 @@ All questions use the Gemini generateContent API with structured JSON output, fo
 
 ### Streamlit deployment configuration
 
-In your published app's **Settings â†’ Secrets**, save:
+In your published app's **Settings → Secrets**, save:
 
 ```toml
 GEMINI_API_KEY = "your-key-here"
@@ -240,7 +256,7 @@ error and look in Streamlit Cloud's app logs for
 Raw response bodies, provider messages, Authorization headers, API keys, and
 question text are omitted. Identifier fields are length/character restricted
 and rejected if they contain the supplied credential or a credential marker.
-Public errors identify Gemini but never include raw provider messages. `test_app.py` tests the logging safeguards.
+Public errors identify Gemini but never include raw provider messages. `tests/test_app.py` tests the logging safeguards.
 
 ```text
 python -m unittest -v
@@ -269,16 +285,16 @@ launcher opens Streamlit at http://127.0.0.1:8503. Direct
 launcher uses `.data/` beside the app. Theme and application configuration stay
 unchanged. Syntax checks are not a substitute for runtime tests.
 
-`run_notebooks.py` is retained as a compatibility wrapper for old commands. It
-delegates to `run.py` and **never reads the notebook or rewrites Python files**.
-`verify_release.py` also checks the Python files directly. Commit the modules,
-tests, dependency files, documentation, and evidence that you actually change;
-there is no notebook/module synchronization requirement.
+Use `run.py` for checks, tests, and launching the app. The obsolete notebook
+launcher has been removed. `python -m tools.verify_release` checks Python files
+directly and writes the implementation evidence. Run tool commands with `-m`
+from the repository root so imports and asset paths resolve consistently.
+There is no notebook/module synchronization requirement.
 
 ### Smaller exploration notebook
 
 ```powershell
-python -m pip install -r requirements-notebook.txt
+python -m pip install -r requirements.txt
 python -m jupyterlab MoonScout.ipynb
 ```
 
@@ -286,7 +302,8 @@ Open the notebook from the repository root and use **Run All**. Its 18 cells
 (9 code cells) import production functions to inspect the inputs, exposure model,
 terrain groups, shortlist explanations, small-OMAT sensitivity, and historical
 benchmark. It does not define a second implementation, launch Streamlit, or call
-Gemini. Jupyter and plotting dependencies are optional and separate from the app.
+Gemini. The single `requirements.txt` includes the app, notebook, and plotting
+dependencies; installing the project also installs Jupyter and Matplotlib.
 
 The default walkthrough uses the bundled real sampled-data snapshot under
 `docs/assets/methods/`, so it needs no API key or raster download. Set
@@ -352,7 +369,7 @@ capture. Offline fixtures passed 32/32; the always-search comparator passed 1/32
 These are separate measurements, not helium-3 prediction accuracy.
 
 See [the evaluation protocol and failure cases](evaluations/README.md),
-[recorded hosted grades](eval-results/hosted-v2.json), and the portfolio evidence
+[recorded hosted grades](evaluations/results/hosted-v2.json), and the portfolio evidence
 section. Application behavior was not changed in this benchmark update.
 
 
@@ -368,9 +385,9 @@ session-specific downloads. Ranking and routing logic are unchanged.
 Rebuild the static portfolio snapshot with:
 
 ```powershell
-python -m pip install -r requirements-methods.txt
+python -m pip install -r requirements.txt
 python run.py --check
-python export_methods.py
+python -m tools.export_methods
 ```
 
 This exports all sampled assignments, physical-unit group means, the fixed plot
@@ -378,5 +395,5 @@ subset, two SVG figures, and `docs/assets/methods/snapshot.json` with diagnostic
 source receipts, library versions, and hashes. Charts use the same 2,000-sample
 subset; silhouette uses the fit’s separate fixed subset of up to 1,500 rows.
 These measure cluster structure, not helium-3 predictive accuracy. Commit the
-snapshot assets and the generated HTML together. Matplotlib is a documentation
-build dependency only. No Gemini requests are made by the snapshot exporter.
+snapshot assets and the generated HTML together. Matplotlib is used for
+documentation and exploration, and is included in the shared requirements file. No Gemini requests are made by the snapshot exporter.

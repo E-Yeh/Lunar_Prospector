@@ -20,9 +20,10 @@ The baseline passes MS01 only. On the same 27 fully scored hosted cases it passe
 model. Do not interpret the gap as a scientific accuracy improvement.
 
 Implementation verification is separately documented in
-`docs/assets/verification.json`: 32 checks now include the original 29 plus three
-Python-source workflow regressions. The later source migration preserved the
-executable application code; the historical hosted benchmark results below have
+`docs/assets/verification.json`: 31 checks include the original 29 plus two
+Python-source workflow regressions. The obsolete launcher test was removed with
+that launcher; the four evaluator checks are measured separately. Repository
+cleanup preserved the application code; the historical hosted benchmark results below have
 not been rerun or relabeled as a new live evaluation.
 
 ## Criteria and evidence
@@ -99,7 +100,7 @@ python -m evaluations.score_hosted
 The baseline intentionally exits with status 1 because its failures are expected.
 Fixture/live CLI runs use unique timestamped output paths unless `--output` is
 provided; existing output files are not overwritten. `score_hosted` regenerates
-`eval-results/hosted-v2.json` from the checked-in observations. Results contain
+`evaluations/results/hosted-v2.json` from the checked-in observations. Results contain
 dataset/source hashes and publisher provenance. `MoonScout_DATA_DIR` can point to
 an existing compatible cache. Do not commit secrets, caches, or `.env` files.
 
@@ -124,6 +125,11 @@ repository. Hosted UI testing works without revealing the key:
 5. Compare against the frozen expectations and independent oracle. Publish counts,
    denominators, failures, and capture gaps together.
 
-The current portfolio bundles the recorded artifacts under `docs/assets/benchmarks/`.
+The portfolio links to these authoritative GitHub files instead of keeping duplicate
+copies. Cases, observations, and the manifest live in `evaluations/`; frozen result
+records live in `evaluations/results/`. The historical result bytes and source
+hashes are preserved, even where they name paths from the original run. To inspect
+those exact sources, use the recorded commit. Repository reorganization does not
+constitute a new hosted evaluation.
 Application behavior was left unchanged while measuring it; suggested fixes above
 are not implemented in this benchmark update.

@@ -1,6 +1,6 @@
 """Build the portfolio's reproducible clustering snapshot from publisher rasters.
 
-Install requirements-methods.txt. This does not call Gemini or change app state.
+Run python -m tools.export_methods after installing requirements.txt. This does not call Gemini or change app state.
 """
 import hashlib
 import html
@@ -16,7 +16,7 @@ import sklearn
 from core import fit_terrain, EXPOSURE_MODEL, PROSPECTIVITY_MODEL
 from rasters import load_sources
 
-ROOT=Path(__file__).resolve().parent
+ROOT=Path(__file__).resolve().parents[1]
 
 
 def main():
@@ -35,7 +35,7 @@ def main():
                 scope='Static full-survey snapshot; app exports use the currently loaded session data.',
                 python=platform.python_version(),sklearn=sklearn.__version__,matplotlib=matplotlib.__version__,
                 source_sha256={name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest()
-                               for name in ['core.py','rasters.py','export_methods.py']},
+                               for name in ['core.py','rasters.py','tools/export_methods.py']},
                 terrain_diagnostics=data.attrs['terrain_diagnostics'],exposure_model=EXPOSURE_MODEL,
                 prospectivity_model=PROSPECTIVITY_MODEL,source_provenance=provenance,
                 plot_samples=len(points),plot_seed=530,profiles=profile.to_dict('records'))

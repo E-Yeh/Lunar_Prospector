@@ -152,7 +152,7 @@ def main():
                 source_sha256={n:hashlib.sha256((ROOT/n).read_bytes()).hexdigest() for n in ['core.py','app.py','rasters.py','evaluations/run.py']},
                 source_provenance=provenance,results=results,summary=summary(results),
                 scope='Local core chat workflow; not hosted UI. Fixture mode bypasses the LLM and is never an LLM accuracy result.')
-    output=args.output or ROOT/'eval-results'/f'{args.mode}-{datetime.now(timezone.utc):%Y%m%dT%H%M%S}.json'
+    output=args.output or ROOT/'evaluations/results'/f'{args.mode}-{datetime.now(timezone.utc):%Y%m%dT%H%M%S}.json'
     output.parent.mkdir(parents=True,exist_ok=True)
     with output.open('x',encoding='utf-8') as f:json.dump(report,f,ensure_ascii=False,indent=2,allow_nan=False)
     print(json.dumps(report['summary']['overall']));print(output)
