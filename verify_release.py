@@ -1,4 +1,4 @@
-"""Run the notebook's checks and write an auditable portfolio verification record.
+"""Run Python-source checks and write an auditable portfolio verification record.
 
 This is implementation verification, not a live-LLM or helium-3 accuracy benchmark.
 Run from the repository root after installing requirements.txt.
@@ -44,8 +44,8 @@ class RecordedResult(unittest.TextTestResult):
 
 def main():
     os.chdir(ROOT)
-    from run_notebooks import export_notebooks
-    export_notebooks()
+    from run import check_sources
+    check_sources()
     # Capture revision before AppTest fixtures temporarily alter the environment.
     # Archives without Git still have exact source hashes in the report.
     try:
@@ -53,10 +53,14 @@ def main():
                                            stderr=subprocess.DEVNULL).strip()
     except (OSError, subprocess.CalledProcessError):
         revision = None
-    result = unittest.TextTestRunner(verbosity=2, resultclass=RecordedResult).run(
-        unittest.defaultTestLoader.discover(str(ROOT), pattern='test_app.py'))
+    suite = unittest.TestSuite([
+        unittest.defaultTestLoader.discover(str(ROOT), pattern='test_app.py'),
+        unittest.defaultTestLoader.discover(str(ROOT), pattern='test_source_workflow.py'),
+    ])
+    result = unittest.TextTestRunner(verbosity=2, resultclass=RecordedResult).run(suite)
     tracked_sources = ['MoonScout.ipynb', 'core.py', 'rasters.py', 'app.py',
-                       'test_app.py', 'requirements.txt', 'verify_release.py']
+                       'test_app.py', 'requirements.txt', 'verify_release.py',
+                       'run.py', 'run_notebooks.py', 'test_source_workflow.py']
     report = {
         'scope': 'Implementation checks; not live LLM performance or geological accuracy',
         'recorded_at_utc': datetime.now(timezone.utc).isoformat(),

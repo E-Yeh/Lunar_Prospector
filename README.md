@@ -1,8 +1,13 @@
 # MoonScout â€” automatically loaded lunar prospecting
 
+The Python files are the source of truth: edit `app.py`, `core.py`, and
+`rasters.py` directly. `MoonScout.ipynb` is a smaller exploration and explanation
+notebook that imports those modules; it does not generate application code.
+
 The portfolio lives in `docs/index.html`. Run `python verify_release.py` to reproduce
-the implementation checks and refresh `docs/assets/verification.json`. This repository
-does not yet report live-LLM task accuracy or independent helium-3 accuracy.
+the implementation checks and refresh `docs/assets/verification.json`. The
+[32-case hosted benchmark](evaluations/README.md) reports observed application
+behavior separately. Independent helium-3 predictive accuracy has not been measured.
 
 The app loads all its scientific data itself. There are no file uploaders, local-path fields, import screens, or configurable source URLs.
 
@@ -120,13 +125,16 @@ The Codex development disclosure and detailed methods are retained in the portfo
 
 ### Verification and release status
 
-This revision starts from GitHub main `55bc9c21f5f4ec44eac46aec3d471aa2d391f3fb`.
-The portfolio documents this local update and explicitly marks publication as
-pending. GitHub links follow current main; the existing hosted app and December 2
-video can still show the earlier version until deployment and a new recording.
+The Python-source migration was checked against commit
+`987395137d01aefbd0f6f68552d1e9a309609d4c`. Executable code in `app.py`, `core.py`,
+`rasters.py`, and the existing `test_app.py` is unchanged; only generated-file
+comments were removed. The migration changes authoring, launch, and verification
+workflows, not the app's interface, scoring, chat, or data behavior. See
+[`source-migration.json`](docs/assets/source-migration.json) for the AST comparison
+and file hashes. This local migration still needs to be committed and published.
 
 ```powershell
-python run_notebooks.py --check
+python run.py --check
 python verify_release.py
 ```
 
@@ -135,7 +143,10 @@ and input counts. Tests cover analytic values, orbital quadrature, bad inputs,
 stable ties, validation of the sole ranking, clustering, mocked provider failures,
 chat analyses, and the real-data Streamlit flow and exports. The mathematical
 reference baseline is a correctness oracle, not another user-selectable score.
-The benchmark is not a live-LLM or geological accuracy evaluation.
+These 32 implementation checks include three source-workflow regressions. They
+are separate from the 32-case hosted benchmark and do not measure live-LLM or
+geological accuracy. The historical hosted results have not been rerun for this
+source-only migration.
 
 The reviewed grid has 1,485 usable index values. Its leading candidate is L04452
 (1°N, 85°E), P=59.2076. Site IDs identify sampled grid centers, not deposits.
@@ -173,26 +184,19 @@ validity mask rather than inheriting earlier filtering. The restored sample
 population may change percentile ranks. Existing fitted session data resets
 when this version loads. Missing raster measurements are never filled.
 
-### Notebook implementation locations
+### Python implementation locations
 
-Cell numbers are 1-based file order, including Markdown cells. IDs and order are
-preserved. In-code comments explain preprocessing, evaluation, caching, and tests.
-
-| Cell | Responsibility |
+| File | Responsibility |
 | --- | --- |
-| 3 | Core imports and geographic exposure model. |
-| 4 | Three-input K-means, standardization, validation, and diagnostics. |
-| 8 | Explanations identify fit inputs and standardized space. |
-| 10, 13 | Two raster sources and versioned sample-cache rebuild. |
-| 15 | Single fit, map, shortlist, contextual help, and current-session exports. |
-| 18 | Real-source fit, cache migration, and Streamlit integration tests. |
-
-The notebook is the source of truth. Regenerate all four deployment modules:
-
-```text
-python run_notebooks.py --check
-python -m unittest -v
-```
+| `app.py` | Streamlit interface, map, chat, contextual help, and current-session exports. |
+| `core.py` | Exposure and prospectivity, K-means, Gemini routing, validation, and deterministic analysis. |
+| `rasters.py` | Publisher downloads, sampling, cache rebuild, and provenance. |
+| `test_app.py` | Numerical, provider-failure, real-source, and Streamlit integration checks. |
+| `test_source_workflow.py` | Direct Python edits remain intact when checking sources or using the legacy launcher. |
+| `run.py` | Check syntax, run tests, or launch the app without generating source files. |
+| `evaluations/` | Frozen behavioral benchmark, independent oracle, and evaluator tests. |
+| `export_methods.py` | Build the portfolio's static data and figures from the production functions. |
+| `MoonScout.ipynb` | Explore inputs, exposure, clustering, rankings, sensitivity, and recorded results by importing the production functions. |
 
 Full tests use publisher rasters and may download about 1.2 GB on a cold cache.
 Exposure numerical tests and mocked planner checks can run independently:
@@ -218,25 +222,25 @@ GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 Replace the old `OPENAI_API_KEY` setting with `GEMINI_API_KEY`; the app does not read or fall back to the old key. Use a Gemini Developer API key from Google AI Studio.
 
-Locally, the same entries can go in `.streamlit/secrets.toml` (already ignored by Git), or environment variables. The notebook's core configuration cell also contains `GEMINI_API_KEY = ''` as the requested optional code-based location. Secrets take precedence over environment variables, then the code default. Never commit a real key in the notebook or generated Python files; use Streamlit secrets for the published app.
+Locally, the same entries can go in `.streamlit/secrets.toml` (already ignored by Git), or environment variables. `core.py` contains an empty `GEMINI_API_KEY` default for configuration compatibility. Secrets take precedence over environment variables, then the code default. Never commit a real key in a notebook or Python file; use Streamlit secrets for the published app.
 
-Save notebook edits and run `python run_notebooks.py --check`, then upload/commit the notebook and generated modules together. Streamlit Cloud can continue using `app.py` as its entry point; it does not export the notebook automatically. This integration uses the existing `requests` dependency, so no new package is required.
+Edit the Python modules directly, run `python run.py --check` and the relevant tests, then commit the changed files. Streamlit Cloud continues using `app.py` as its entry point. No notebook export or Jupyter installation is needed for deployment. This integration uses the existing `requests` dependency, so no new package is required.
 
-Only the submitted question and current plan are sent to Gemini, not raster files. Missing credentials disable question submission; authentication, quota, network, refusal, incomplete-output, or validation failures retain previous results and show an error. Manual region controls remain available. API requests incur usage charges; public app visitors use the configured project's key. API protocol and failure handling are tested with mocked responses; live model behavior requires a configured key and has not been validated here.
+Gemini receives the submitted question, current settings, candidate rank/site IDs, terrain group IDs, previous settings, and pending clarification context. Raster arrays and prior generated answers are not sent as chat context. Missing credentials disable question submission; authentication, quota, network, refusal, incomplete-output, or validation failures retain previous results and show an error. Manual region controls remain available. API requests incur usage charges; public app visitors use the configured project's key. API protocol and failure handling are tested with mocked responses. The separately recorded hosted benchmark documents observed live behavior, failures, and incomplete captures; it is not rerun by the implementation tests.
 
 References: [Gemini Structured Outputs](https://ai.google.dev/gemini-api/docs/structured-output), [Streamlit secrets](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management).
 
 ## Checks
 
-For failed Gemini HTTP requests, notebook cell 6 writes a server-side warning
-under the logger `moonscout.gemini`. After deploying the notebook and regenerated
-`core.py`, reproduce the error and look in Streamlit Cloud's app logs for
+For failed Gemini HTTP requests, `core.py` writes a server-side warning
+under the logger `moonscout.gemini`. After deploying `core.py`, reproduce the
+error and look in Streamlit Cloud's app logs for
 `Gemini request failed:`. The record contains `http_status`, `error_code`,
 `error_type`, and `request_id`. Missing or suppressed identifiers appear as `null`.
 Raw response bodies, provider messages, Authorization headers, API keys, and
 question text are omitted. Identifier fields are length/character restricted
 and rejected if they contain the supplied credential or a credential marker.
-Public errors identify Gemini but never include raw provider messages. Cell 18 tests the logging safeguards.
+Public errors identify Gemini but never include raw provider messages. `test_app.py` tests the logging safeguards.
 
 ```text
 python -m unittest -v
@@ -244,28 +248,58 @@ python -m unittest -v
 
 Tests use the app-loaded real source cache for the normal path, and a simulated network exception for the failure path. No generated scientific data is used. Tests verify automatic population, query behavior, absence of upload controls, and no data fallback on source failure.
 
-## Single notebook source of truth
+## Python source of truth
 
-Edit **MoonScout.ipynb** for all application code. It contains sections for core analysis, raster loading, the Streamlit interface, and tests. The launcher `run_notebooks.py` remains a small separate bootstrap utility.
+Edit the `.py` files directly. There is no export step or generated deployment
+copy. This keeps code review, debugging, and tests aligned with the files that
+Streamlit actually runs, and prevents a notebook export from overwriting fixes.
 
 ```powershell
-python run_notebooks.py --check
-python run_notebooks.py --test
-python run_notebooks.py --port 8503
+python run.py --check
+python run.py --test
+python run.py --port 8503
 ```
 
-The launcher reads saved cells, validates all four modules, and regenerates `app.py`, `core.py`, `rasters.py`, and `test_app.py` in the project root. It then launches Streamlit unless `--check` or `--test` is selected. Existing dataset caches and theme settings are reused. No manual export or notebook kernel execution is needed.
+`--check` compiles Python source text in memory without executing it or writing
+source files. `--test` runs unittest discovery, including evaluator tests; full
+tests can download publisher rasters if no compatible cache exists. The default
+launcher opens Streamlit at http://127.0.0.1:8503. Direct
+`python -m streamlit run app.py` remains supported (default port 8501).
+`MoonScout_DATA_DIR` can point to an existing compatible cache; otherwise the
+launcher uses `.data/` beside the app. Theme and application configuration stay
+unchanged. Syntax checks are not a substitute for runtime tests.
 
-Each source cell has a visible `# export: module.py` marker and matching `export:module` metadata tag. Duplicate a cell from the same section when adding new code; preserve the matching marker and tag. Standard Python only: cell magics are not supported. Untagged code, unknown destinations, missing modules, mismatched markers and syntax errors stop export before any file is written. Deliberate notebook-only cells may use the `notebook-only` tag.
+`run_notebooks.py` is retained as a compatibility wrapper for old commands. It
+delegates to `run.py` and **never reads the notebook or rewrites Python files**.
+`verify_release.py` also checks the Python files directly. Commit the modules,
+tests, dependency files, documentation, and evidence that you actually change;
+there is no notebook/module synchronization requirement.
 
-**Do not Run All in Jupyter.** These sections are separate modules, not a single shared-kernel program. Save edits and use the terminal launcher. It uses file order within each module, not historical cell execution counts. Streamlit UI, imports, `__file__`, and test execution depend on the generated module contexts.
+### Smaller exploration notebook
 
-Stop a running server with Ctrl+C before exporting changes, then restart. Saved notebook changes are not hot-reloaded. Changes made directly to generated Python files are overwritten at the next export. Commit the notebook and regenerated Python files together for GitHub/Codespaces; dependencies and configuration remain separate files.
+```powershell
+python -m pip install -r requirements-notebook.txt
+python -m jupyterlab MoonScout.ipynb
+```
 
-Potential issues: a larger notebook has more Git merge conflicts; saved outputs can bloat the file or expose secrets; moving cells can break definition order; circular imports remain possible. Syntax checks do not replace runtime tests. Writes are atomic per file, not as a four-file transaction, so rerun `--check` after an interrupted export. Avoid simultaneous exporters or editing generated files while the server is running.
+Open the notebook from the repository root and use **Run All**. Its 18 cells
+(9 code cells) import production functions to inspect the inputs, exposure model,
+terrain groups, shortlist explanations, small-OMAT sensitivity, and historical
+benchmark. It does not define a second implementation, launch Streamlit, or call
+Gemini. Jupyter and plotting dependencies are optional and separate from the app.
 
-The former individual notebooks were moved to a workspace backup outside the deliverable and are not used or included in new archives. Older `.notebook_runtime/` exports are no longer used. No ML, ranking, or scientific data logic was changed by this consolidation.
+The default walkthrough uses the bundled real sampled-data snapshot under
+`docs/assets/methods/`, so it needs no API key or raster download. Set
+`USE_PUBLISHER_RASTERS = True` only when you want to rebuild from the publisher
+pipeline; a cold cache requires about 1.2 GB. Saved fitted columns are discarded
+before recomputing with the production functions. The snapshot is a dated
+reproduction input, not a replacement for the app's live source-loading pipeline.
 
+Restart the notebook kernel and Run All after editing imported Python modules.
+Clear outputs before committing to avoid stale results or sensitive content.
+The former implementation notebook remains available in Git history. All nine
+code cells were executed in order against the bundled snapshot during migration;
+the Python source files remained unchanged.
 
 ## Chat analysis
 
@@ -277,8 +311,9 @@ the shared map and shortlist. Candidate comparisons refer to its visible ranks.
 Gemini selects an allowlisted action; Python validates its parameters and computes
 the evidence. Ambiguous references prompt clarification without changing the map.
 Unsupported measurements, ranking methods, formulas, or weight experiments are
-rejected. The app does not silently ignore unsupported constraints. Exact helium-3
-concentration and landing safety remain outside its available evidence.
+intended to be rejected. The hosted benchmark records routing failures, including
+a mixed supported/unsupported request that dropped the slope constraint. Exact
+helium-3 concentration and landing safety remain outside the available evidence.
 
 API keys stay server-side. Source failures show an explicit retry; provider errors
 preserve the current results. Tests use mocked API responses rather than spending
@@ -334,7 +369,7 @@ Rebuild the static portfolio snapshot with:
 
 ```powershell
 python -m pip install -r requirements-methods.txt
-python run_notebooks.py --check
+python run.py --check
 python export_methods.py
 ```
 

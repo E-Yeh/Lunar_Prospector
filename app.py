@@ -1,7 +1,3 @@
-# GENERATED FROM MoonScout.ipynb. Edit the notebook, not this file.
-# MoonScout.ipynb cell 15
-# export: app.py
-
 # This cell defines the Streamlit page at module scope: Streamlit reruns it
 # on interaction, while session_state preserves loaded data and user settings.
 import json

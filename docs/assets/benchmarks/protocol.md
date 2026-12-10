@@ -19,8 +19,11 @@ The baseline passes MS01 only. On the same 27 fully scored hosted cases it passe
 1/27 (3.7%). This is an elementary sanity comparator, not a competitive routing
 model. Do not interpret the gap as a scientific accuracy improvement.
 
-The earlier 29 implementation checks remain separately documented in
-`docs/assets/verification.json`; their source files were unchanged by this update.
+Implementation verification is separately documented in
+`docs/assets/verification.json`: 32 checks now include the original 29 plus three
+Python-source workflow regressions. The later source migration preserved the
+executable application code; the historical hosted benchmark results below have
+not been rerun or relabeled as a new live evaluation.
 
 ## Criteria and evidence
 
@@ -31,7 +34,7 @@ and required response evidence must pass across every turn. Refusals and
 clarifications must preserve the plan and shortlist. Expected actions are not
 passed to Gemini in live mode.
 
-`run.py` independently computes the fixed-shielding exposure geometry and
+`evaluations/run.py` independently computes the fixed-shielding exposure geometry and
 `TiO2 * F / OMAT` from the real sampled source fields, without using the fitted
 index or `rank_sites` for the reference. Exact IDs/order must match. Local numeric
 tolerance is 1e-10; displayed UI values allow 0.000501 because the table rounds to
@@ -80,12 +83,12 @@ these limitations.
 
 ## Reproduce
 
-Install the repository's existing `requirements.txt`, export the notebook, and
+Install the repository's existing `requirements.txt`, check the Python sources, and
 use the real publisher rasters (first download is approximately 1.2 GB). No
 additional evaluation package is required.
 
 ```powershell
-python run_notebooks.py --check
+python run.py --check
 python -m evaluations.run --dry-run
 python -m unittest evaluations.test_runner -v
 python -m evaluations.run --mode fixture

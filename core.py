@@ -1,7 +1,3 @@
-# GENERATED FROM MoonScout.ipynb. Edit the notebook, not this file.
-# MoonScout.ipynb cell 3
-# export: core.py
-
 # Import JSON/regex helpers, numerical tables, HTTP requests, and scikit-learn tools
 # Used for deterministic analysis and Gemini query planning.
 import json
@@ -97,8 +93,6 @@ def geographic_exposure(latitude, longitude, shielded_fraction=EXPOSURE_SHIELDED
     # Clip roundoff only; the mathematical model already lies between zero and one.
     return np.clip(np.cos(np.deg2rad(lat)) * longitude_factor / 2., 0., 1.)
 
-# MoonScout.ipynb cell 4
-# export: core.py
 
 
 # Fa & Jin (2007), Eq. 5 uses TiO2 * F / OMAT as its regression predictor.
@@ -206,8 +200,6 @@ def fit_terrain(df, k=TERRAIN_GROUPS):
 
 
 
-# MoonScout.ipynb cell 5
-# export: core.py
 
 # validate_plan(plan) checks the complete query schema and returns the same plan
 # on success; invalid fields, bounds, counts, or priorities raise ValueError.
@@ -232,8 +224,6 @@ def validate_plan(plan):
         raise ValueError('Unsupported ranking priority.')
     return plan
 
-# MoonScout.ipynb cell 6
-# export: core.py
 
 # Use a dedicated server logger. Only the small, sanitized diagnostic record
 # below is emitted; never pass a Response, exception, request, or headers to it.
@@ -450,8 +440,6 @@ def plan_chat(query, current, context, api_key=None, model=GEMINI_MODEL):
     """Route chat with bounded context; never send rasters, credentials, or prior model answers."""
     return _request_plan(query, current, api_key, model, analysis_context=context)
 
-# MoonScout.ipynb cell 7
-# export: core.py
 
 # rank_sites(df, plan) returns up to top_n samples within the inclusive lunar
 # bounds and above the TiO2 threshold, after validating the plan.
@@ -463,8 +451,6 @@ def rank_sites(df, plan):
     return eligible.sort_values(['prospectivity_index','site_id'],ascending=[False,True]).head(int(plan['top_n']))
 
 
-# MoonScout.ipynb cell 8
-# export: core.py
 
 # explain(result, plan) builds a deterministic text summary from the actual
 # shortlist and its leading sample; no LLM or additional measurements are used.
