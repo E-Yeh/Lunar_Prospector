@@ -32,11 +32,32 @@
   <section class="section wrap" id="problem">
     <div class="section-heading"><p class="eyebrow">01 / THE PROBLEM</p></div>
     <h2>Where should exploration<br>teams look first?</h2>
-    <p class="section-lead">Analysts exploring potential lunar helium-3 resources need to compare multiple indicators across large, specialized datasets before choosing regions for closer study.</p>
+    <p class="section-lead">Before investigating the Moon for helium-3, exploration teams need to decide where to look. MoonScout helps them turn several scientific clues into a shortlist of locations, with evidence explaining why each one stands out.</p>
+    <div class="problem-context">
+      <p>Helium-3 is a form of helium found in lunar soil. Its potential use as a future fusion fuel motivates interest in exploring it as a resource. Particles from the Sun, called the solar wind, deliver helium to the Moon, where some becomes trapped in soil grains. <a href="https://doi.org/10.1029/1998GL900305" target="_blank" rel="noopener noreferrer">Research background ↗</a></p>
+      <p>The satellite datasets used by MoonScout do not directly measure helium-3. Instead, they provide indirect clues about conditions associated with its accumulation and retention. An analyst must bring those clues together across large, specialized datasets, compare locations, and explain which regions deserve closer study. MoonScout makes that comparison accessible through a map, adjustable filters, and plain-language questions.</p>
+    </div>
     <div class="three-grid problem-grid">
-      <article><span class="small-label">WHO</span><h3>Exploration analysts</h3><p>People responsible for early exploratory analysis at companies interested in lunar helium-3 mining.</p></article>
-      <article><span class="small-label">WHEN &amp; WHY</span><h3>Before detailed investigation</h3><p>They need to narrow a broad search area, compare titanium abundance, surface maturity, and modeled exposure, and understand why a candidate stands out.</p></article>
-      <article><span class="small-label">A SUCCESSFUL INTERACTION</span><h3>A defensible shortlist</h3><p>Set a region, ask a question, and leave with mapped candidates, supporting values, and an explanation of the ranking to guide follow-up work.</p></article>
+      <article><span class="small-label">WHO</span><h3>Analysts evaluating lunar resources</h3><p>Researchers and exploration analysts, including teams interested in potential lunar helium-3 mining, need to compare regions for further investigation.</p><p>They must interpret several scientific indicators together and communicate why particular locations deserve attention.</p></article>
+      <article><span class="small-label">WHEN &amp; WHY</span><h3>Choosing where to investigate next</h3><p>An analyst has a broad region of interest but needs to narrow it before more detailed study. Titanium abundance alone does not capture all the factors MoonScout considers.</p><p>Comparing it with soil maturity and modeled solar-wind exposure provides a consistent basis for prioritizing locations.</p></article>
+      <article><span class="small-label">A SUCCESSFUL INTERACTION</span><h3>A shortlist with evidence</h3><p>Select a region, ask a question or adjust filters, and receive ranked candidate locations on a map. Inspect their supporting values, ask follow-up questions, and download the results.</p><p>Success means understanding which locations the model prioritizes and why, with evidence to guide further analysis.</p></article>
+    </div>
+    <div class="indicator-guide" aria-labelledby="indicator-heading">
+      <h3 id="indicator-heading">What clues does MoonScout use?</h3>
+      <dl class="indicator-list">
+        <div><dt>Titanium abundance <span>TiO₂</span></dt><dd>A clue to minerals that can retain helium delivered by the solar wind. Titanium-rich minerals such as ilmenite can hold helium more effectively than other common lunar minerals.</dd></div>
+        <div><dt>Optical maturity <span>OMAT</span></dt><dd>A measure of how exposure to the space environment has altered the soil, inferred from reflected light. Lower OMAT generally indicates more mature soil; it is an indirect clue, not a direct clock.</dd></div>
+        <div><dt>Modeled solar-wind exposure <span>F</span></dt><dd>An estimate of relative exposure to particles from the Sun, which deliver helium to the surface. MoonScout models this from lunar location and shielding by Earth’s magnetic environment.</dd></div>
+      </dl>
+      <p class="caption">Together, these clues support a relative ranking for further investigation. <a href="https://doi.org/10.1029/1998GL900305" target="_blank" rel="noopener noreferrer">Johnson et al. (1999)</a> and <a href="https://doi.org/10.1016/j.icarus.2007.03.014" target="_blank" rel="noopener noreferrer">Fa &amp; Jin (2007)</a> explain the scientific basis; the <a href="#system">system section</a> shows how MoonScout combines them.</p>
+    </div>
+    <div class="problem-example" aria-labelledby="problem-example-heading">
+      <span class="small-label">EXAMPLE INTERACTION</span>
+      <h3 id="problem-example-heading">From a broad search to a shortlist</h3>
+      <p>An analyst selects a region on the Moon’s near side, within MoonScout’s coverage, and asks:</p>
+      <blockquote>“Find the top 5 prospecting candidates.”</blockquote>
+      <p>They inspect the mapped shortlist and its indicator values, then ask “Explain why candidate 1 ranks first” or “Compare candidates 1 and 3.” They can export the results to support the next stage of investigation.</p>
+      <a class="text-link" href="#demo">Try this interaction in the app ↗</a>
     </div>
     <div class="scope-note"><span>PROJECT SCOPE</span><p>These indicators support prospecting. MoonScout does not measure helium-3 concentrations, establish mining viability, or evaluate landing safety.</p></div>
   </section>
