@@ -43,3 +43,20 @@
 .flow-return>span{font-size:23px;margin-right:6px}
 @media(max-width:900px){.system-flow{padding:16px}.system-flow-desktop{display:none}.system-flow-mobile{display:block}}
 @media(max-width:420px){.system-flow{padding:12px}.flow-inputs,.flow-calculations{gap:8px}.flow-inputs .flow-node,.flow-calculations .flow-node{padding:12px}.flow-node h3{font-size:16px}.flow-node .step{font-size:9px;letter-spacing:.5px}}
+
+/* Plain-language project context and example interaction. */
+.problem-context{max-width:850px;margin:-12px 0 36px;color:var(--muted);font-size:16px}
+.problem-context p{margin:0 0 18px}
+.problem-context a,.indicator-guide a{color:var(--mint)}
+.indicator-guide{margin-top:36px;padding:28px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.indicator-guide>h3{margin-top:0}
+.indicator-list{margin:22px 0 0}
+.indicator-list>div{display:grid;grid-template-columns:minmax(190px,1fr) 2fr;gap:28px;padding:18px 0;border-top:1px solid var(--line)}
+.indicator-list dt{font-weight:500;font-size:15px}
+.indicator-list dt span{display:block;font-size:12px;color:var(--mint);margin-top:4px}
+.indicator-list dd{margin:0;color:var(--muted);font-size:14px}
+.indicator-guide .caption{margin-top:12px}
+.problem-example{margin-top:28px;padding:28px;border:1px solid #527363;border-radius:8px;background:#b9f4d108}
+.problem-example p{max-width:850px;color:var(--muted);font-size:14px}
+.problem-example blockquote{margin:20px 0;padding:4px 0 4px 18px;border-left:2px solid var(--mint);font:500 21px/1.5 var(--display);color:var(--mint)}
+@media(max-width:700px){.problem-context{font-size:15px}.indicator-guide,.problem-example{padding:20px}.indicator-list>div{grid-template-columns:1fr;gap:10px}.problem-example blockquote{font-size:19px}}
