@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 700" role="img" aria-labelledby="title description">
+  <title id="title">MoonScout system: two inputs, one evidence-based workspace</title>
+  <desc id="description">Questions go through Gemini routing and then Python validation. Manual filters bypass Gemini and enter Python validation directly. LROC titanium abundance, Kaguya optical maturity, and modeled solar-wind exposure feed prospectivity scoring and a separate K-means fit. Scoring determines the shortlist; clustering adds terrain context, never rank. Results appear together in the map, table, explanations, and downloads. A dashed arrow returns current search context to Gemini for follow-up questions.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#76e0c5"/></marker>
+    <marker id="data-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#f5b86b"/></marker>
+    <marker id="context-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#b0a5ef"/></marker>
+    <style>
+      text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;fill:#edf2f7}
+      .box{fill:#101d27;stroke:#50616f;stroke-width:1.5;rx:12}
+      .label{font-size:11px;font-weight:700;letter-spacing:1.4px;fill:#76e0c5}
+      .heading{font-size:20px;font-weight:650}
+      .body{font-size:14px;fill:#c1cdd7}
+      .note{font-size:12px;fill:#c1cdd7}
+      .route{fill:none;stroke:#76e0c5;stroke-width:2.5;stroke-linejoin:round;marker-end:url(#arrow)}
+      .data{fill:none;stroke:#f5b86b;stroke-width:2.5;stroke-linejoin:round;marker-end:url(#data-arrow)}
+      .context{fill:none;stroke:#b0a5ef;stroke-width:2.5;stroke-dasharray:7 6;stroke-linejoin:round;marker-end:url(#context-arrow)}
+    </style>
+  </defs>
+  <rect width="1120" height="700" rx="16" fill="#0b141c"/>
+
+  <!-- Follow-up context returns to the router, not to the scientific inputs. -->
+  <path class="context" d="M990 320V55H335V115"/>
+  <text x="645" y="38" text-anchor="middle" class="body" style="fill:#b0a5ef">Follow-up: current search context</text>
+
+  <!-- Question path and the independent manual-filter path. -->
+  <path class="route" d="M195 173H235"/>
+  <path class="route" d="M435 173H500"/>
+  <path class="route" d="M195 350H465V203H500"/>
+  <text x="317" y="335" text-anchor="middle" class="note">Bypasses Gemini</text>
+  <path class="route" d="M620 245V300"/>
+  <text x="635" y="278" class="note">Validated settings</text>
+
+  <!-- Scientific inputs feed scoring and grouping independently. -->
+  <path class="data" d="M370 550H420V400H500"/>
+  <path class="data" d="M370 595H500"/>
+  <text x="435" y="581" text-anchor="middle" class="note" style="fill:#f5b86b">Inputs</text>
+
+  <!-- Scoring and clustering meet only in the user-facing results. -->
+  <path class="route" d="M740 365H880"/>
+  <text x="810" y="349" text-anchor="middle" class="note">Ranked candidates</text>
+  <path class="route" d="M740 580H810V435H880"/>
+  <text x="825" y="485" class="note">Terrain context</text>
+
+  <rect class="box" x="20" y="115" width="175" height="115"/>
+  <text x="38" y="141" class="label">INPUT 01</text>
+  <text x="38" y="174" class="heading">Question</text>
+  <text x="38" y="201" class="body">Ask in plain language</text>
+
+  <rect class="box" x="235" y="115" width="200" height="115"/>
+  <text x="253" y="141" class="label">LLM ROUTING</text>
+  <text x="253" y="174" class="heading">Gemini</text>
+  <text x="253" y="199" class="body">Select an operation</text>
+  <text x="253" y="218" class="body">and its parameters</text>
+
+  <rect class="box" x="500" y="115" width="240" height="130"/>
+  <text x="518" y="141" class="label">PYTHON VALIDATION</text>
+  <text x="518" y="174" class="heading">Check the request</text>
+  <text x="518" y="199" class="body">Supported actions and bounds</text>
+  <text x="518" y="224" class="note">Errors preserve previous results</text>
+
+  <rect class="box" x="20" y="290" width="175" height="130"/>
+  <text x="38" y="316" class="label">INPUT 02</text>
+  <text x="38" y="349" class="heading">Manual filters</text>
+  <text x="38" y="375" class="body">Region, TiO₂ minimum,</text>
+  <text x="38" y="396" class="body">candidate count</text>
+
+  <rect class="box" x="500" y="300" width="240" height="135" style="stroke:#76e0c5"/>
+  <text x="518" y="326" class="label">SCORING → RANK</text>
+  <text x="518" y="359" class="heading">Prospectivity index</text>
+  <text x="518" y="387" class="body">P = TiO₂ × exposure F / OMAT</text>
+  <text x="518" y="412" class="note">Filter eligible samples; rank by P</text>
+
+  <rect class="box" x="20" y="510" width="350" height="140" style="stroke:#f5b86b"/>
+  <text x="38" y="536" class="label" style="fill:#f5b86b">SCIENTIFIC INPUTS</text>
+  <text x="38" y="567" class="heading">Data + modeled exposure</text>
+  <text x="38" y="594" class="body">LROC WAC TiO₂ · Kaguya MI OMAT</text>
+  <text x="38" y="616" class="body">Geographic solar-wind exposure F</text>
+  <text x="38" y="638" class="note">Common 2° grid · 50°S–50°N</text>
+
+  <rect class="box" x="500" y="515" width="240" height="135"/>
+  <text x="518" y="541" class="label">CLUSTERING → CONTEXT</text>
+  <text x="518" y="574" class="heading">K-means groups</text>
+  <text x="518" y="601" class="body">Standardize the same 3 inputs</text>
+  <text x="518" y="624" class="note">Fit once; reuse across queries</text>
+  <text x="518" y="642" class="note">Group labels never determine rank</text>
+
+  <rect class="box" x="880" y="320" width="220" height="135" style="stroke:#76e0c5"/>
+  <text x="898" y="346" class="label">SHARED WORKSPACE</text>
+  <text x="898" y="379" class="heading">Inspect and refine</text>
+  <text x="898" y="404" class="body">Map + ranked shortlist</text>
+  <text x="898" y="427" class="note">Python explanations + exports</text>
+  <text x="898" y="447" class="note">One search state across both tabs</text>
+  <text x="560" y="685" text-anchor="middle" class="note">Solid arrows: processing and results · Gold arrows: scientific inputs · Dashed arrow: follow-up context</text>
+</svg>

@@ -45,12 +45,31 @@
     <div class="section-heading"><p class="eyebrow">02 / THE SYSTEM</p></div>
     <h2>A question in.<br>Evidence behind every result.</h2>
     <p class="section-lead">Language models interpret intent. Python performs the analysis. K-means groups samples with similar characteristics.</p>
-    <figure class="workflow" aria-labelledby="workflow-caption">
-      <div class="workflow-grid"><div><span class="step">INPUT</span><h3>Question or filters</h3><p>Set a region, TiO₂ minimum, and candidate count.</p></div><div><span class="step">LLM + VALIDATION</span><h3>Route the request</h3><p>Gemini selects an allowed action. Python validates it or asks for clarification.</p></div><div><span class="step">DATA + ANALYSIS</span><h3>Calculate from evidence</h3><p>LROC TiO₂ + Kaguya OMAT + geographic exposure → prospectivity. K-means separately groups similar samples.</p></div><div><span class="step">OUTPUT + FOLLOW-UP</span><h3>Inspect and refine</h3><p>Map, ranked shortlist, grounded explanation, and exports. A follow-up uses the current search state.</p></div></div>
-      <figcaption id="workflow-caption">The LLM routes requests; deterministic code calculates the index. Terrain groups provide context and do not affect ranking.</figcaption>
+    <figure class="system-flow" aria-labelledby="workflow-caption">
+      <img class="system-flow-desktop" src="assets/system-diagram.svg" width="1120" height="700" alt="Connected MoonScout workflow: questions pass through Gemini, manual filters bypass it, Python validates requests, and shared scientific inputs feed separate scoring and clustering paths. Both paths feed results; current search context returns to Gemini for follow-ups.">
+      <div class="system-flow-mobile">
+        <div class="flow-inputs">
+          <div class="flow-input-path"><div class="flow-node"><span class="step">INPUT 01</span><h3>Question</h3><p>Ask in plain language.</p></div><span class="flow-arrow" aria-hidden="true">↓</span><div class="flow-node"><span class="step">LLM ROUTING</span><h3>Gemini</h3><p>Select an operation and its parameters.</p></div></div>
+          <div class="flow-input-path"><div class="flow-node"><span class="step">INPUT 02</span><h3>Manual filters</h3><p>Region, TiO₂ minimum, and candidate count.</p></div><p class="flow-bypass">↓ Direct to Python<br><strong>Bypasses Gemini</strong></p></div>
+        </div>
+        <div class="flow-merge" aria-hidden="true"><span>↓</span><span>↓</span></div>
+        <div class="flow-node"><span class="step">PYTHON VALIDATION</span><h3>Check the request</h3><p>Check supported actions and bounds. Validation errors preserve previous results.</p></div>
+        <p class="flow-connector"><span aria-hidden="true">↓</span> Validated settings enter Python analysis</p>
+        <div class="flow-analysis">
+          <div class="flow-node flow-data"><span class="step">SCIENTIFIC INPUTS</span><h3>Sampled data + modeled exposure</h3><p>LROC WAC TiO₂, Kaguya MI OMAT, and geographic solar-wind exposure F.</p><p>Common 2° grid · 50°S–50°N</p></div>
+          <p class="flow-connector flow-data-arrow"><span aria-hidden="true">↓</span> The same inputs feed both calculations</p>
+          <div class="flow-calculations">
+            <div class="flow-node"><span class="step">SCORING → RANK</span><h3>Prospectivity index</h3><p>P = TiO₂ × F / OMAT</p><p>Filter eligible samples and rank by P.</p></div>
+            <div class="flow-node"><span class="step">CLUSTERING → CONTEXT</span><h3>K-means terrain groups</h3><p>Standardize the three inputs. Fit once; reuse across queries.</p><p><strong>Group labels never determine rank.</strong></p></div>
+          </div>
+        </div>
+        <p class="flow-connector"><span aria-hidden="true">↓</span> Ranked candidates + terrain context</p>
+        <div class="flow-node flow-output"><span class="step">SHARED WORKSPACE</span><h3>Inspect and refine</h3><p>Map, ranked shortlist, Python explanations, and exports. Both tabs share one search state.</p></div>
+        <p class="flow-return"><span aria-hidden="true">↑</span> Follow-up questions return to Gemini with the current search context.</p>
+      </div>
+      <figcaption id="workflow-caption">Questions use Gemini; manual filters go directly to Python. Scoring determines rank, while K-means adds terrain context. Query filters reuse the fitted data. The dashed return path carries current search context for follow-up questions. <a href="assets/system-diagram.svg" target="_blank" rel="noopener noreferrer">Open the full system diagram ↗</a></figcaption>
     </figure>
     <div class="formula-card"><p class="eyebrow">ONE RANKING METHOD</p><p class="formula">Prospectivity = TiO₂ × F / OMAT</p><p>TiO₂ is in wt%. F is relative solar-wind exposure, normalized to the equatorial farside with 25% orbital shielding. The map, index, and terrain model use the same F.</p><p>Based on the predictor in <a href="https://doi.org/10.1016/j.icarus.2007.03.014" target="_blank" rel="noopener noreferrer">Fa &amp; Jin (2007), Equations 1 and 5</a>. This adaptation ranks regional candidates; it does not apply the paper’s concentration regression or estimate ppb.</p></div>
-    <details class="original-diagram"><summary>View the original concept diagram</summary><figure class="diagram"><a href="assets/system-diagram.png" target="_blank" rel="noopener noreferrer" aria-label="Open original system diagram full size"><img src="assets/system-diagram.png" width="966" height="577" alt="Concept diagram: a text query enters a website with controls and a lunar map. The website connects to an AI agent that compares locations using lunar datasets, which also connect to a K-means model for grouping factors."></a><figcaption>Original concept diagram <span>Click to view full size ↗</span></figcaption></figure></details>
     <div class="three-grid system-grid">
       <article><span class="step">01</span><h3>Interpret &amp; validate</h3><p>Gemini routes a question to a supported search or analysis. Local validation checks parameters and requests clarification when needed.</p></article>
       <article><span class="step">02</span><h3>Group &amp; compare</h3><p>Python uses LROC TiO₂, Kaguya optical maturity, and modeled solar-wind exposure. K-means fits six groups using standardized inputs.</p></article>
